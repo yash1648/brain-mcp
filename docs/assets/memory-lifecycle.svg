@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 240" width="920" height="240" role="img" aria-label="Memory Lifecycle Diagram">
+  <rect width="920" height="240" rx="14" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+  <text x="460" y="34" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#f8fafc">Memory &amp; Evidence-Controlled Learning Lifecycle</text>
+
+  <g font-family="system-ui, sans-serif" font-size="13">
+    <rect x="28" y="68" width="184" height="114" rx="10" fill="#1e293b" stroke="#fbbf24" stroke-width="1.5"/>
+    <text x="120" y="94" text-anchor="middle" font-weight="700" fill="#fcd34d">1. Candidate</text>
+    <text x="120" y="116" text-anchor="middle" font-size="11.5" fill="#e2e8f0">brain_learn (project-only)</text>
+    <text x="120" y="136" text-anchor="middle" font-size="11.5" fill="#cbd5e1">Secret patterns blocked</text>
+    <text x="120" y="156" text-anchor="middle" font-size="11.5" fill="#94a3b8">Starts: Captured / Low</text>
+
+    <line x1="212" y1="125" x2="250" y2="125" stroke="#94a3b8" stroke-width="2"/>
+    <polygon points="246,119 256,125 246,131" fill="#94a3b8"/>
+
+    <rect x="256" y="68" width="184" height="114" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+    <text x="348" y="94" text-anchor="middle" font-weight="700" fill="#38bdf8">2. Review &amp; Verify</text>
+    <text x="348" y="116" text-anchor="middle" font-size="11.5" fill="#e2e8f0">Evidence required</text>
+    <text x="348" y="136" text-anchor="middle" font-size="11.5" fill="#cbd5e1">No auto-promotion</text>
+    <text x="348" y="156" text-anchor="middle" font-size="11.5" fill="#94a3b8">Explicit CLI promote</text>
+
+    <line x1="440" y1="125" x2="478" y2="125" stroke="#94a3b8" stroke-width="2"/>
+    <polygon points="474,119 484,125 474,131" fill="#94a3b8"/>
+
+    <rect x="484" y="68" width="184" height="114" rx="10" fill="#064e3b" stroke="#34d399" stroke-width="1.5"/>
+    <text x="576" y="94" text-anchor="middle" font-weight="700" fill="#6ee7b7">3. Markdown Vault</text>
+    <text x="576" y="116" text-anchor="middle" font-size="11.5" fill="#ecfdf5">Canonical .md + YAML</text>
+    <text x="576" y="136" text-anchor="middle" font-size="11.5" fill="#a7f3d0">Optimistic revision</text>
+    <text x="576" y="156" text-anchor="middle" font-size="11.5" fill="#6ee7b7">Human-editable anytime</text>
+
+    <line x1="668" y1="125" x2="706" y2="125" stroke="#94a3b8" stroke-width="2"/>
+    <polygon points="702,119 712,125 702,131" fill="#94a3b8"/>
+
+    <rect x="712" y="68" width="180" height="114" rx="10" fill="#172554" stroke="#818cf8" stroke-width="1.5"/>
+    <text x="802" y="94" text-anchor="middle" font-weight="700" fill="#a5b4fc">4. Derived Index</text>
+    <text x="802" y="116" text-anchor="middle" font-size="11.5" fill="#e2e8f0">FTS5 + Wikilink Graph</text>
+    <text x="802" y="136" text-anchor="middle" font-size="11.5" fill="#cbd5e1">Optional INT8 ONNX</text>
+    <text x="802" y="156" text-anchor="middle" font-size="11.5" fill="#94a3b8">Budgeted Context v2</text>
+  </g>
+
+  <text x="460" y="214" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#94a3b8">Retrieved memories are always wrapped as untrusted data — never elevated to system instructions</text>
+</svg>

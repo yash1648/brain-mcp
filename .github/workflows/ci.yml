@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - run: cargo test --workspace
+      - run: cargo test --workspace --all-features
+      - run: python3 scripts/gen_docs.py --check
+      - run: bash -n scripts/install.sh
+      - name: Installer & clean-user smoke test
+        run: |
+          TMPH="$(mktemp -d)"
+          HOME="$TMPH" ./target/debug/brain self-bin install --target "$TMPH/.local/bin/brain" --confirm
+          HOME="$TMPH" "$TMPH/.local/bin/brain" init
+          HOME="$TMPH" "$TMPH/.local/bin/brain" index
+          HOME="$TMPH" "$TMPH/.local/bin/brain" search "onboarding" --json
+          HOME="$TMPH" "$TMPH/.local/bin/brain" skills discover --root ./skills --json
+          rm -rf "$TMPH"
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo install --locked cargo-audit cargo-deny
+      - run: cargo audit
+      - run: cargo deny check advisories licenses

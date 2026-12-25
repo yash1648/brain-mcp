@@ -1,0 +1,170 @@
+use std::path::Path;
+
+use brain_core::context::{AssembledContext, ContextBudget, ContextItem, assemble_context};
+use brain_core::model::VerificationStatus;
+use brain_core::project::ProjectIdentity;
+use brain_storage::BrainStore;
+use brain_storage::search::SearchQuery;
+
+pub fn build_context_for_project(
+    store: &BrainStore,
+    project: &ProjectIdentity,
+    objective: Option<&str>,
+    query: Option<&str>,
+    budget: ContextBudget,
+) -> Result<AssembledContext, brain_storage::StorageError> {
+    let mut items = Vec::new();
+
+    if let Some(obj) = objective
+        && !obj.trim().is_empty()
+    {
+        items.push(ContextItem {
+            priority: 1,
+            category: "objective".into(),
+            source: "session".into(),
+            verification_status: VerificationStatus::Observed,
+            content: obj.to_string(),
+        });
+    }
+
+    if let Ok(Some((cp, _))) = store.load_checkpoint(&project.id, None) {
+        let mut cp_text = format!(
+            "session={} objective={} branch={} commit={}",
+            cp.session_id,
+            cp.objective,
+            cp.git_branch.as_deref().unwrap_or("none"),
+            cp.git_commit.as_deref().unwrap_or("none")
+        );
+        if !cp.known_blockers.is_empty() {
+            cp_text.push_str(&format!("\nblockers: {}", cp.known_blockers.join("; ")));
+        }
+        if !cp.next_actions.is_empty() {
+            cp_text.push_str(&format!("\nnext: {}", cp.next_actions.join("; ")));
+        }
+        items.push(ContextItem {
+            priority: 2,
+            category: "checkpoint".into(),
+            source: format!("checkpoint:{}", cp.session_id),
+            verification_status: VerificationStatus::Observed,
+            content: cp_text,
+        });
+    }
+
+    // Active tasks / blockers from canonical vault note if present
+    for candidate in ["Brain/Memory/Active-Tasks.md", "Memory/Active-Tasks.md"] {
+        if store.vault_root.join(candidate).exists()
+            && let Ok(parsed) = store.recall(candidate)
+        {
+            let excerpt: String = parsed
+                .record
+                .content
+                .lines()
+                .take(25)
+                .collect::<Vec<_>>()
+                .join("\n");
+            items.push(ContextItem {
+                priority: 3,
+                category: "active_tasks".into(),
+                source: candidate.into(),
+                verification_status: parsed.record.verification_status,
+                content: excerpt,
+            });
+            break;
+        }
+    }
+
+    // Decisions & verified knowledge matching query or project name
+    let search_term = query.unwrap_or(&project.name);
+    let hits = store.search(&SearchQuery {
+        query: search_term.to_string(),
+        limit: 12,
+        allow_rg_fallback: true,
+        ..Default::default()
+    })?;
+
+    for hit in hits {
+        let status = VerificationStatus::parse(&hit.verification_status)
+            .unwrap_or(VerificationStatus::Unverified);
+        let priority = if hit.memory_type == "decision" {
+            4
+        } else if status == VerificationStatus::Verified {
+            5
+        } else {
+            6
+        };
+        items.push(ContextItem {
+            priority,
+            category: hit.memory_type,
+            source: hit.path,
+            verification_status: status,
+            content: format!("{}: {}", hit.title, hit.snippet),
+        });
+    }
+
+    // Essential user preferences / passive knowledge if space permits
+    for candidate in [
+        "Brain/Memory/Passive-Knowledge.md",
+        "Memory/Passive-Knowledge.md",
+    ] {
+        if Path::new(&store.vault_root).join(candidate).exists()
+            && let Ok(parsed) = store.recall(candidate)
+        {
+            let excerpt: String = parsed
+                .record
+                .content
+                .lines()
+                .take(20)
+                .collect::<Vec<_>>()
+                .join("\n");
+            items.push(ContextItem {
+                priority: 5,
+                category: "preferences".into(),
+                source: candidate.into(),
+                verification_status: VerificationStatus::Verified,
+                content: excerpt,
+            });
+            break;
+        }
+    }
+
+    // Level 1 progressive skill disclosure (only if budget permits; lowest priority so it never displaces startup state)
+    if let Ok(skills) = store.skills().list(None, 24)
+        && !skills.is_empty()
+    {
+        let summary = brain_core::skills::progressive_level1_summary(&skills, 250);
+        items.push(ContextItem {
+            priority: 7,
+            category: "skills_summary".into(),
+            source: "skill_registry".into(),
+            verification_status: VerificationStatus::Observed,
+            content: summary,
+        });
+    }
+
+    Ok(assemble_context(project, items, budget))
+}
+
+pub fn build_context_for_project_v2(
+    store: &BrainStore,
+    project: &ProjectIdentity,
+    objective: Option<&str>,
+    query: Option<&str>,
+    profile: brain_core::context::ContextProfile,
+    budget: ContextBudget,
+) -> Result<AssembledContext, brain_storage::StorageError> {
+    use brain_core::context::ContextProfile;
+    let effective_query = match query {
+        Some(q) if !q.trim().is_empty() => q.to_string(),
+        _ => match profile {
+            ContextProfile::Debugging => format!("{} error incident", project.name),
+            ContextProfile::Security => format!("{} security traversal", project.name),
+            ContextProfile::Planning | ContextProfile::Review => {
+                format!("{} decision", project.name)
+            }
+            ContextProfile::Release => format!("{} release benchmark", project.name),
+            ContextProfile::Research => format!("{} architecture", project.name),
+            ContextProfile::Resume | ContextProfile::Coding => project.name.clone(),
+        },
+    };
+    build_context_for_project(store, project, objective, Some(&effective_query), budget)
+}

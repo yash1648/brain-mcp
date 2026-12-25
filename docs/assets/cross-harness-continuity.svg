@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 280" width="920" height="280" role="img" aria-label="Cross-Harness Continuity Diagram">
+  <rect width="920" height="280" rx="14" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+  <text x="460" y="34" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#f8fafc">Cross-Harness Continuity &amp; Fencing</text>
+
+  <!-- Step 1: Harness A -->
+  <rect x="30" y="64" width="240" height="170" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+  <text x="150" y="90" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#38bdf8">1. Source Harness</text>
+  <text x="150" y="110" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" fill="#cbd5e1">e.g. Claude Code / AGY</text>
+  <text x="48" y="140" font-family="ui-monospace, monospace" font-size="11.5" fill="#e2e8f0">• brain_session_start → sbt_…</text>
+  <text x="48" y="162" font-family="ui-monospace, monospace" font-size="11.5" fill="#e2e8f0">• brain_task_claim (gen=1)</text>
+  <text x="48" y="184" font-family="ui-monospace, monospace" font-size="11.5" fill="#e2e8f0">• brain_checkpoint</text>
+  <text x="48" y="206" font-family="ui-monospace, monospace" font-size="11.5" fill="#34d399">• brain_handoff → hot_…</text>
+
+  <!-- Arrow 1->2 -->
+  <line x1="270" y1="149" x2="328" y2="149" stroke="#38bdf8" stroke-width="2"/>
+  <polygon points="324,143 334,149 324,155" fill="#38bdf8"/>
+
+  <!-- Step 2: Brain OpsStore -->
+  <rect x="336" y="64" width="248" height="170" rx="10" fill="#172554" stroke="#818cf8" stroke-width="1.5"/>
+  <text x="460" y="90" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#a5b4fc">2. Durable OpsStore</text>
+  <text x="460" y="110" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" fill="#cbd5e1">fs4 lock + atomic JSON</text>
+  <text x="354" y="140" font-family="system-ui, sans-serif" font-size="12" fill="#e2e8f0">• Stores BLAKE3(token) only</text>
+  <text x="354" y="162" font-family="system-ui, sans-serif" font-size="12" fill="#e2e8f0">• Pins project_id &amp; session</text>
+  <text x="354" y="184" font-family="system-ui, sans-serif" font-size="12" fill="#e2e8f0">• Enforces ownership_gen</text>
+  <text x="354" y="206" font-family="system-ui, sans-serif" font-size="12" fill="#fbbf24">• Single-use handover token</text>
+
+  <!-- Arrow 2->3 -->
+  <line x1="584" y1="149" x2="642" y2="149" stroke="#34d399" stroke-width="2"/>
+  <polygon points="638,143 648,149 638,155" fill="#34d399"/>
+
+  <!-- Step 3: Harness B -->
+  <rect x="650" y="64" width="240" height="170" rx="10" fill="#1e293b" stroke="#34d399" stroke-width="1.5"/>
+  <text x="770" y="90" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#34d399">3. Target Harness</text>
+  <text x="770" y="110" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" fill="#cbd5e1">e.g. Codex / OpenCode / Pi</text>
+  <text x="668" y="140" font-family="ui-monospace, monospace" font-size="11.5" fill="#e2e8f0">• brain_session_start → sbt_…</text>
+  <text x="668" y="162" font-family="ui-monospace, monospace" font-size="11.5" fill="#e2e8f0">• brain_handoff_accept(hot_)</text>
+  <text x="668" y="184" font-family="ui-monospace, monospace" font-size="11.5" fill="#e2e8f0">• Ownership bumps to gen=2</text>
+  <text x="668" y="206" font-family="ui-monospace, monospace" font-size="11.5" fill="#f87171">• Stale gen=1 writes rejected</text>
+
+  <text x="460" y="260" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#94a3b8">No session token reuse • No cross-project mutation • Live drift evaluated on resume</text>
+</svg>

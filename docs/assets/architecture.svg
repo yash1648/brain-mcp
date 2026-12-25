@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 420" width="920" height="420" role="img" aria-label="Brain MCP Architecture Diagram">
+  <rect width="920" height="420" rx="14" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+  <text x="460" y="34" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#f8fafc">Brain MCP Architecture</text>
+
+  <!-- Layer 1: Harnesses -->
+  <rect x="30" y="54" width="860" height="74" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+  <text x="50" y="76" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#94a3b8">AI HARNESSES (MCP STDIO + CLI FALLBACK)</text>
+  <g font-family="ui-monospace, monospace" font-size="13" font-weight="600" fill="#e2e8f0">
+    <rect x="50" y="88" width="120" height="28" rx="6" fill="#0f172a" stroke="#38bdf8"/><text x="110" y="107" text-anchor="middle">AGY</text>
+    <rect x="188" y="88" width="130" height="28" rx="6" fill="#0f172a" stroke="#38bdf8"/><text x="253" y="107" text-anchor="middle">Claude Code</text>
+    <rect x="336" y="88" width="120" height="28" rx="6" fill="#0f172a" stroke="#38bdf8"/><text x="396" y="107" text-anchor="middle">Codex</text>
+    <rect x="474" y="88" width="126" height="28" rx="6" fill="#0f172a" stroke="#38bdf8"/><text x="537" y="107" text-anchor="middle">OpenCode</text>
+    <rect x="618" y="88" width="120" height="28" rx="6" fill="#0f172a" stroke="#38bdf8"/><text x="678" y="107" text-anchor="middle">Hermes</text>
+    <rect x="756" y="88" width="114" height="28" rx="6" fill="#0f172a" stroke="#38bdf8"/><text x="813" y="107" text-anchor="middle">Pi</text>
+  </g>
+
+  <!-- Arrows down -->
+  <line x1="460" y1="128" x2="460" y2="154" stroke="#38bdf8" stroke-width="2"/>
+  <polygon points="454,150 466,150 460,158" fill="#38bdf8"/>
+
+  <!-- Layer 2: Brain Engine -->
+  <rect x="30" y="160" width="860" height="106" rx="10" fill="#172554" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="50" y="182" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#93c5fd">BRAIN ENGINE (RUST WORKSPACE: brain-cli / brain-core / brain-storage)</text>
+  <g font-family="system-ui, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">
+    <rect x="50" y="196" width="190" height="52" rx="8" fill="#0f172a" stroke="#60a5fa"/>
+    <text x="145" y="219" text-anchor="middle">MCP Server (31 tools)</text>
+    <text x="145" y="237" text-anchor="middle" font-size="11" fill="#94a3b8">5 profiles, --read-only default</text>
+
+    <rect x="258" y="196" width="190" height="52" rx="8" fill="#0f172a" stroke="#60a5fa"/>
+    <text x="353" y="219" text-anchor="middle">Capability &amp; Fencing</text>
+    <text x="353" y="237" text-anchor="middle" font-size="11" fill="#94a3b8">sbt_/hot_ tokens, project bind</text>
+
+    <rect x="466" y="196" width="198" height="52" rx="8" fill="#0f172a" stroke="#60a5fa"/>
+    <text x="565" y="219" text-anchor="middle">Search &amp; Context</text>
+    <text x="565" y="237" text-anchor="middle" font-size="11" fill="#94a3b8">FTS5, graph, optional INT8</text>
+
+    <rect x="682" y="196" width="188" height="52" rx="8" fill="#0f172a" stroke="#60a5fa"/>
+    <text x="776" y="219" text-anchor="middle">Skills &amp; Maintenance</text>
+    <text x="776" y="237" text-anchor="middle" font-size="11" fill="#94a3b8">BLAKE3 backups, timers</text>
+  </g>
+
+  <!-- Arrows down to storage -->
+  <line x1="250" y1="266" x2="250" y2="294" stroke="#34d399" stroke-width="2"/>
+  <polygon points="244,290 256,290 250,298" fill="#34d399"/>
+  <line x1="670" y1="266" x2="670" y2="294" stroke="#fbbf24" stroke-width="2"/>
+  <polygon points="664,290 676,290 670,298" fill="#fbbf24"/>
+
+  <!-- Layer 3: Storage Separation -->
+  <rect x="30" y="300" width="420" height="96" rx="10" fill="#064e3b" stroke="#10b981" stroke-width="1.5"/>
+  <text x="50" y="324" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#6ee7b7">CANONICAL KNOWLEDGE VAULT</text>
+  <text x="50" y="346" font-family="ui-monospace, monospace" font-size="12" fill="#ecfdf5">~/Documents/Brain (or --vault)</text>
+  <text x="50" y="366" font-family="system-ui, sans-serif" font-size="12" fill="#a7f3d0">Plain Markdown + YAML frontmatter + [[wikilinks]]</text>
+  <text x="50" y="384" font-family="system-ui, sans-serif" font-size="11" fill="#6ee7b7">Human-owned • Obsidian optional • Never polluted by DBs</text>
+
+  <rect x="470" y="300" width="420" height="96" rx="10" fill="#1e293b" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="490" y="324" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#fcd34d">DERIVED &amp; OPERATIONAL XDG STATE</text>
+  <text x="490" y="346" font-family="ui-monospace, monospace" font-size="12" fill="#fef3c7">~/.local/state/brain-mcp/vaults/&lt;key&gt;/</text>
+  <text x="490" y="366" font-family="system-ui, sans-serif" font-size="12" fill="#fde68a">index.sqlite (FTS5 + graph) • ops/ • checkpoints/ • learning/</text>
+  <text x="490" y="384" font-family="system-ui, sans-serif" font-size="11" fill="#fcd34d">fs4 locked • atomic writes • BLAKE3 manifested backups</text>
+</svg>

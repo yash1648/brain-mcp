@@ -1,0 +1,9 @@
+/target/
+**/*.rs.bk
+*.db
+*.db-wal
+*.db-shm
+.brain/
+.DS_Store
+/target-semantic/
+/dist/
