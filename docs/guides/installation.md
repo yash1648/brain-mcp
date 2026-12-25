@@ -37,11 +37,11 @@ export PATH="$HOME/.local/bin:$PATH"
 sha256sum -c SHA256SUMS --ignore-missing
 
 # 2. Inspect archive contents (no unexpected paths or symlinks)
-tar -tzf brain-v0.1.0-rc.5-x86_64-unknown-linux-gnu-core.tar.gz
+tar -tzf brain-v0.1.0-rc.6-x86_64-unknown-linux-gnu-core.tar.gz
 
 # 3. Extract to a temporary directory and install via self-bin
 mkdir -p /tmp/brain-unpack
-tar -xzf brain-v0.1.0-rc.5-x86_64-unknown-linux-gnu-core.tar.gz -C /tmp/brain-unpack
+tar -xzf brain-v0.1.0-rc.6-x86_64-unknown-linux-gnu-core.tar.gz -C /tmp/brain-unpack
 /tmp/brain-unpack/brain self-bin install --confirm
 rm -rf /tmp/brain-unpack
 ```

@@ -5,7 +5,7 @@ set -euo pipefail
 # Inspect this script before running. Never requires root/sudo.
 # Preserves existing unrelated binaries and never touches existing knowledge vaults.
 
-VERSION="v0.1.0-rc.5"
+VERSION="v0.1.0-rc.6"
 DEFAULT_REPO="yash1648/brain-mcp"
 EDITION="core"
 INSTALL_DIR="${BRAIN_INSTALL_DIR:-${XDG_BIN_HOME:-$HOME/.local/bin}}"
@@ -23,7 +23,7 @@ Usage:
   install.sh [OPTIONS]
 
 Options:
-  --version <tag>       Release version tag (default: v0.1.0-rc.5)
+  --version <tag>       Release version tag (default: v0.1.0-rc.6)
   --edition <edition>   Edition to install: core | semantic (default: core)
   --install-dir <dir>   User-local bin directory (default: ~/.local/bin)
   --from-dir <dir>      Install from a local directory containing archive + SHA256SUMS

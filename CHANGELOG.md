@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.0-rc.6 (CI Clippy 1.101 Compatibility Fix) — 2026-12-26
+- Moved `search::tests` module to end of `crates/brain-storage/src/search.rs` to satisfy `clippy::items_after_test_module` on Rust 1.101.0.
+
 ## 0.1.0-rc.5 (First Public Open-Source Release Candidate) — 2026-12-26
 - Prepared clean public repository snapshot with initial public commit and GitHub release installer defaults (`yash1648/brain-mcp`).
 

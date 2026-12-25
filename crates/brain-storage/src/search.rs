@@ -236,24 +236,6 @@ pub fn search_ripgrep_fallback(
     hits
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn sanitizes_malformed_fts_queries() {
-        assert_eq!(
-            sanitize_fts_query("foo AND (bar:baz* \"unclosed", false),
-            Some("\"foo\" \"AND\" \"barbaz\" \"unclosed\"".to_string())
-        );
-        assert_eq!(
-            sanitize_fts_query("exact \"phrase\"", true),
-            Some("\"exact \"\"phrase\"\"\"".to_string())
-        );
-        assert_eq!(sanitize_fts_query("   ", false), None);
-    }
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AdvancedSearchRequest {
     pub query: String,
@@ -516,4 +498,22 @@ pub fn advanced_search(
         degraded_reason,
         hits: ranked,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sanitizes_malformed_fts_queries() {
+        assert_eq!(
+            sanitize_fts_query("foo AND (bar:baz* \"unclosed", false),
+            Some("\"foo\" \"AND\" \"barbaz\" \"unclosed\"".to_string())
+        );
+        assert_eq!(
+            sanitize_fts_query("exact \"phrase\"", true),
+            Some("\"exact \"\"phrase\"\"\"".to_string())
+        );
+        assert_eq!(sanitize_fts_query("   ", false), None);
+    }
 }

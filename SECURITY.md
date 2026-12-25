@@ -4,7 +4,7 @@
 
 | Version | Supported | Notes |
 |---|---|---|
-| `0.1.0-rc.5` | Yes | Current release candidate (Linux `x86_64`) |
+| `0.1.0-rc.6` | Yes | Current release candidate (Linux `x86_64`) |
 | `0.1.0-rc.1` – `0.1.0-rc.3` | No | Superseded by authorization & onboarding hardening |
 
 ## Reporting a Vulnerability

@@ -187,4 +187,4 @@ Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your 
 
 ## Release Status
 
-Current local release candidate: **`v0.1.0-rc.5`** (Linux `x86_64`). See [CHANGELOG.md](CHANGELOG.md) and [docs/RELEASE_CANDIDATE.md](docs/RELEASE_CANDIDATE.md).
+Current local release candidate: **`v0.1.0-rc.6`** (Linux `x86_64`). See [CHANGELOG.md](CHANGELOG.md) and [docs/RELEASE_CANDIDATE.md](docs/RELEASE_CANDIDATE.md).
