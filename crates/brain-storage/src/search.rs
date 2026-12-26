@@ -710,7 +710,8 @@ pub fn search_ripgrep_fallback(
     if q.query.trim().is_empty() {
         return Vec::new();
     }
-    let out = match Command::new("rg")
+    let mut matches_by_path: BTreeMap<String, (usize, String)> = BTreeMap::new();
+    match Command::new("rg")
         .args([
             "-n",
             "-i",
@@ -724,41 +725,67 @@ pub fn search_ripgrep_fallback(
         .arg(vault_root)
         .output()
     {
-        Ok(o) => o,
-        Err(_) => return Vec::new(),
-    };
-    if !out.status.success() && out.stdout.is_empty() {
-        return Vec::new();
-    }
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    let mut matches_by_path: BTreeMap<String, (usize, String)> = BTreeMap::new();
+        Ok(out) => {
+            if !out.status.success() && out.stdout.is_empty() {
+                return Vec::new();
+            }
+            let stdout = String::from_utf8_lossy(&out.stdout);
+            for line in stdout.lines() {
+                let mut parts = line.splitn(3, ':');
+                let abs_str = match parts.next() {
+                    Some(s) => s,
+                    None => continue,
+                };
+                let line_no = parts
+                    .next()
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .unwrap_or(usize::MAX);
+                let snippet = parts.next().unwrap_or("").trim().to_string();
 
-    for line in stdout.lines() {
-        let mut parts = line.splitn(3, ':');
-        let abs_str = match parts.next() {
-            Some(s) => s,
-            None => continue,
-        };
-        let line_no = parts
-            .next()
-            .and_then(|s| s.parse::<usize>().ok())
-            .unwrap_or(usize::MAX);
-        let snippet = parts.next().unwrap_or("").trim().to_string();
-
-        let rel = match Path::new(abs_str).strip_prefix(vault_root) {
-            Ok(r) => r,
-            Err(_) => continue,
-        };
-        if is_excluded_path(rel, extra_exclusions) {
-            continue;
+                let rel = match Path::new(abs_str).strip_prefix(vault_root) {
+                    Ok(r) => r,
+                    Err(_) => continue,
+                };
+                if is_excluded_path(rel, extra_exclusions) {
+                    continue;
+                }
+                let rel_str = rel.to_string_lossy().replace('\\', "/");
+                let replace = match matches_by_path.get(&rel_str) {
+                    Some((existing_line, _)) => line_no < *existing_line,
+                    None => true,
+                };
+                if replace {
+                    matches_by_path.insert(rel_str, (line_no, snippet));
+                }
+            }
         }
-        let rel_str = rel.to_string_lossy().replace('\\', "/");
-        let replace = match matches_by_path.get(&rel_str) {
-            Some((existing_line, _)) => line_no < *existing_line,
-            None => true,
-        };
-        if replace {
-            matches_by_path.insert(rel_str, (line_no, snippet));
+        Err(_) => {
+            // Pure-Rust fallback when `rg` is not installed (e.g. minimal containers or CI runners).
+            let q_low = q.query.to_ascii_lowercase();
+            for entry in walkdir::WalkDir::new(vault_root).follow_links(false) {
+                let Ok(entry) = entry else { continue };
+                if entry.path_is_symlink() || !entry.file_type().is_file() {
+                    continue;
+                }
+                let Ok(rel) = entry.path().strip_prefix(vault_root) else {
+                    continue;
+                };
+                if is_excluded_path(rel, extra_exclusions)
+                    || rel.extension().and_then(|s| s.to_str()) != Some("md")
+                {
+                    continue;
+                }
+                let Ok(raw) = std::fs::read_to_string(entry.path()) else {
+                    continue;
+                };
+                for (idx, line) in raw.lines().enumerate() {
+                    if line.to_ascii_lowercase().contains(&q_low) {
+                        let rel_str = rel.to_string_lossy().replace('\\', "/");
+                        matches_by_path.insert(rel_str, (idx + 1, line.trim().to_string()));
+                        break;
+                    }
+                }
+            }
         }
     }
 
