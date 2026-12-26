@@ -230,28 +230,73 @@ pub fn min_cosine_for_model(model_id: &str) -> f64 {
 }
 
 /// Exact cosine-similarity search over stored chunk embeddings with calibrated relevance gating.
+/// Visibility and metadata filters are applied before scoring limits and ranking.
 pub fn search_vectors(
     conn: &Connection,
     query_vec: &[f32],
     model_id: &str,
-    limit: usize,
+    q: &crate::search::SearchQuery,
 ) -> Result<Vec<SemanticHit>, StorageError> {
+    let limit = q.limit.clamp(1, crate::search::MAX_SEARCH_LIMIT);
     let min_cos = min_cosine_for_model(model_id);
     let q_norm_sq: f64 = query_vec.iter().map(|&x| (x as f64) * (x as f64)).sum();
     if !q_norm_sq.is_finite() || q_norm_sq < 1e-6 {
         return Ok(Vec::new());
     }
-    let mut stmt = conn.prepare_cached(
+    let mut sql = String::from(
         "SELECT e.chunk_id, e.dim, e.vector_blob,
                 c.path, c.parent_id, n.title, c.heading_path,
-                c.start_line, c.end_line, c.memory_type, n.scope,
-                c.project_id, c.verification_status, c.content
+                c.start_line, c.end_line, n.memory_type, n.scope,
+                n.project_id, n.verification_status, c.content
          FROM chunk_embeddings e
          JOIN note_chunks c ON c.chunk_id = e.chunk_id
          JOIN notes n ON n.path = c.path
          WHERE e.model_id = ?1 AND n.archived = 0",
-    )?;
-    let rows = stmt.query_map([model_id], |r| {
+    );
+    let mut params: Vec<rusqlite::types::Value> = vec![model_id.to_string().into()];
+    let mut idx = 2usize;
+    if let Some(pid) = &q.project_id {
+        if q.include_global {
+            sql.push_str(&format!(
+                " AND (n.project_id = ?{idx} OR (n.project_id IS NULL AND LOWER(n.scope) = 'global'))"
+            ));
+        } else {
+            sql.push_str(&format!(" AND n.project_id = ?{idx}"));
+        }
+        params.push(pid.clone().into());
+        idx += 1;
+    }
+    if let Some(mt) = &q.memory_type {
+        sql.push_str(&format!(" AND n.memory_type = ?{idx}"));
+        params.push(mt.to_ascii_lowercase().into());
+        idx += 1;
+    }
+    if let Some(vs) = &q.verification_status {
+        sql.push_str(&format!(" AND n.verification_status = ?{idx}"));
+        params.push(vs.to_ascii_lowercase().into());
+        idx += 1;
+    }
+    if let Some(after) = &q.after {
+        sql.push_str(&format!(" AND n.updated_at >= ?{idx}"));
+        params.push(after.clone().into());
+        idx += 1;
+    }
+    if let Some(before) = &q.before {
+        sql.push_str(&format!(" AND n.updated_at <= ?{idx}"));
+        params.push(before.clone().into());
+        idx += 1;
+    }
+    if let Some(tag) = &q.tag {
+        let clean_tag = tag.trim_start_matches('#').to_ascii_lowercase();
+        sql.push_str(&format!(
+            " AND EXISTS (SELECT 1 FROM note_tags t WHERE t.path = n.path AND t.tag = ?{idx})"
+        ));
+        params.push(clean_tag.into());
+        idx += 1;
+    }
+    let _ = idx;
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(rusqlite::params_from_iter(params), |r| {
         Ok((
             r.get::<_, String>(0)?,
             r.get::<_, i64>(1)?,
@@ -322,6 +367,7 @@ pub fn search_vectors(
             .partial_cmp(&a.cosine_score)
             .unwrap_or(std::cmp::Ordering::Equal)
             .then_with(|| a.path.cmp(&b.path))
+            .then_with(|| a.chunk_id.cmp(&b.chunk_id))
     });
     scored.truncate(limit);
     Ok(scored)

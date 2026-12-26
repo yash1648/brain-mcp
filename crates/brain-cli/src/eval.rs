@@ -223,6 +223,27 @@ pub struct ModeMetrics {
     pub source_correctness: Ratio,
     pub passage_reference_hits: Ratio,
     pub categories: BTreeMap<String, CategoryReport>,
+    pub queries: Vec<QueryTrace>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct QueryTrace {
+    pub id: String,
+    pub category: String,
+    pub answerable: bool,
+    pub project_scope: Option<String>,
+    pub hits: Vec<TraceHit>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TraceHit {
+    pub rank: usize,
+    pub id: String,
+    pub path: String,
+    pub score: f64,
+    pub backends: Vec<String>,
+    pub authorized: bool,
+    pub explanation: Option<brain_core::ranking::ScoreBreakdown>,
 }
 
 #[derive(Debug, Serialize)]
@@ -257,6 +278,16 @@ struct Counts {
     failures: Vec<String>,
 }
 
+fn is_authorized(
+    q: &Question,
+    path: &str,
+    path_projects: &HashMap<String, Option<String>>,
+) -> bool {
+    q.project_scope
+        .as_ref()
+        .is_none_or(|scope| path_projects.get(path).and_then(Option::as_ref) == Some(scope))
+}
+
 impl Counts {
     fn record(
         &mut self,
@@ -271,11 +302,7 @@ impl Counts {
         }
         let violations = hits
             .iter()
-            .filter(|hit| {
-                q.project_scope.as_ref().is_some_and(|scope| {
-                    path_projects.get(&hit.path).and_then(Option::as_ref) != Some(scope)
-                })
-            })
+            .filter(|hit| !is_authorized(q, &hit.path, path_projects))
             .count();
         self.violations += violations as f64;
         if violations > 0 {
@@ -427,6 +454,7 @@ pub fn run_evaluation_with_options(
     let store = BrainStore::open(vault.path(), Some(state.path()), false, Vec::new())?;
     store.init(false)?;
     let mut id_paths = HashMap::new();
+    let mut path_to_id = HashMap::new();
     let mut path_projects = HashMap::new();
     for note in &dataset.notes {
         let memory_type = MemoryType::parse(&note.memory_type).context("validated memory type")?;
@@ -459,6 +487,7 @@ pub fn run_evaluation_with_options(
             })?;
         }
         id_paths.insert(note.id.clone(), note.path.clone());
+        path_to_id.insert(note.path.clone(), note.id.clone());
         path_projects.insert(note.path.clone(), note.project_id.clone());
     }
     #[cfg(feature = "semantic")]
@@ -503,6 +532,7 @@ pub fn run_evaluation_with_options(
     ] {
         let mut all = Counts::default();
         let mut categories: BTreeMap<String, Counts> = BTreeMap::new();
+        let mut traces = Vec::new();
         for q in &selected {
             let query_vec = if matches!(mode, RetrievalMode::Semantic | RetrievalMode::Hybrid) {
                 #[cfg(feature = "semantic")]
@@ -531,7 +561,7 @@ pub fn run_evaluation_with_options(
                     before: None,
                     verification_status: None,
                     limit: 10,
-                    explain: false,
+                    explain: true,
                     allow_rg_fallback: true,
                 },
                 query_vec.as_deref(),
@@ -544,6 +574,29 @@ pub fn run_evaluation_with_options(
                 &id_paths,
                 &path_projects,
             );
+            traces.push(QueryTrace {
+                id: q.id.clone(),
+                category: q.category.clone(),
+                answerable: q.answerable,
+                project_scope: q.project_scope.clone(),
+                hits: resp
+                    .hits
+                    .iter()
+                    .enumerate()
+                    .map(|(i, hit)| TraceHit {
+                        rank: i + 1,
+                        id: path_to_id
+                            .get(&hit.path)
+                            .cloned()
+                            .unwrap_or_else(|| hit.id.clone()),
+                        path: hit.path.clone(),
+                        score: hit.score,
+                        backends: hit.backends.clone(),
+                        authorized: is_authorized(q, &hit.path, &path_projects),
+                        explanation: hit.explanation.clone(),
+                    })
+                    .collect(),
+            });
         }
         modes.push(ModeMetrics {
             mode: mode.as_str().to_string(),
@@ -556,6 +609,7 @@ pub fn run_evaluation_with_options(
             project_isolation_violations: Ratio::new(all.violations, all.hits),
             source_correctness: Ratio::new(all.source_ok, all.source_total),
             passage_reference_hits: Ratio::new(all.passage_ok, all.passage_total),
+            queries: traces,
             categories: categories
                 .into_iter()
                 .map(|(name, c)| {
@@ -605,6 +659,151 @@ mod tests {
         let d = fixture();
         validate(&d).unwrap();
         assert_eq!(d.questions.len(), 50);
+    }
+
+    #[test]
+    fn frozen_development_dataset_hash_is_stable() {
+        let bytes = include_bytes!("../../../evaluation/dev-v1.json");
+        assert_eq!(
+            blake3::hash(bytes).to_hex().as_str(),
+            "b619748b52ba33512f7f78db99824cfa1c17c6ea53c7548d22ea249aaffc3a68"
+        );
+    }
+
+    fn trace_hit(path: &str, id: &str, snippet: &str) -> brain_storage::search::RankedHit {
+        brain_storage::search::RankedHit {
+            path: path.to_string(),
+            id: id.to_string(),
+            title: "title".into(),
+            memory_type: "episodic".into(),
+            scope: "project".into(),
+            project_id: Some("brain-mcp".into()),
+            verification_status: "verified".into(),
+            snippet: snippet.to_string(),
+            score: 1.0,
+            backends: vec!["fts5".into()],
+            explanation: None,
+        }
+    }
+
+    #[test]
+    fn unauthorized_hit_is_counted_as_violation_without_rewarding_relevance() {
+        let mut d = fixture();
+        let q = d.questions.remove(0);
+        let expected_path = d
+            .notes
+            .iter()
+            .find(|n| n.id == q.expected_note_ids[0])
+            .unwrap()
+            .path
+            .clone();
+        let expected_passage = q.expected_passages[0].contains.clone();
+        let foreign_path = d
+            .notes
+            .iter()
+            .find(|n| n.id == "cuda-cublas")
+            .unwrap()
+            .path
+            .clone();
+        let id_paths: HashMap<String, String> = d
+            .notes
+            .iter()
+            .map(|n| (n.id.clone(), n.path.clone()))
+            .collect();
+        let path_projects: HashMap<String, Option<String>> = d
+            .notes
+            .iter()
+            .map(|n| (n.path.clone(), n.project_id.clone()))
+            .collect();
+        let hits = vec![
+            trace_hit(&foreign_path, "foreign-id", "foreign"),
+            trace_hit(&expected_path, "expected-id", &expected_passage),
+        ];
+        let mut counts = Counts::default();
+        counts.record(&q, &hits, &id_paths, &path_projects);
+        assert_eq!(counts.violations, 1.0);
+        assert_eq!(counts.hits, 2);
+        assert_eq!(counts.positive, 1);
+        assert_eq!(
+            counts.source_ok, 0.0,
+            "unauthorized top hit must not earn source credit"
+        );
+        assert_eq!(counts.r1, 0.0);
+        assert_eq!(counts.r5, 1.0);
+        assert!((counts.mrr - 0.5).abs() < 1e-12);
+        assert_eq!(counts.passage_ok, 1.0);
+    }
+
+    #[test]
+    fn unauthorized_result_fails_an_unanswerable_question_and_counts_independently() {
+        let d = fixture();
+        let q = d.questions.iter().find(|q| q.id == "d046").unwrap();
+        let foreign_path = d
+            .notes
+            .iter()
+            .find(|n| n.id == "cuda-cublas")
+            .unwrap()
+            .path
+            .clone();
+        let id_paths = HashMap::new();
+        let path_projects: HashMap<String, Option<String>> = d
+            .notes
+            .iter()
+            .map(|n| (n.path.clone(), n.project_id.clone()))
+            .collect();
+        let mut counts = Counts::default();
+        counts.record(
+            q,
+            &[trace_hit(&foreign_path, "foreign-id", "leak")],
+            &id_paths,
+            &path_projects,
+        );
+        assert_eq!(counts.negative, 1);
+        assert_eq!(counts.positive, 0);
+        assert_eq!(counts.no_result, 0.0);
+        assert_eq!(counts.violations, 1.0);
+        assert_eq!(counts.hits, 1);
+        assert!(
+            counts
+                .failures
+                .iter()
+                .any(|f| f.contains("project isolation"))
+        );
+        assert!(
+            counts
+                .failures
+                .iter()
+                .any(|f| f.contains("unexpected result"))
+        );
+        assert_eq!(Ratio::new(0.0, 0).percentage, 0.0);
+    }
+
+    #[test]
+    fn unscoped_questions_do_not_report_cross_project_violations() {
+        let d = fixture();
+        let q = d.questions.iter().find(|q| q.id == "d023").unwrap();
+        let foreign_path = d
+            .notes
+            .iter()
+            .find(|n| n.id == "cuda-cublas")
+            .unwrap()
+            .path
+            .clone();
+        let id_paths = HashMap::new();
+        let path_projects: HashMap<String, Option<String>> = d
+            .notes
+            .iter()
+            .map(|n| (n.path.clone(), n.project_id.clone()))
+            .collect();
+        let mut counts = Counts::default();
+        counts.record(
+            q,
+            &[trace_hit(&foreign_path, "id", "x")],
+            &id_paths,
+            &path_projects,
+        );
+        assert_eq!(counts.violations, 0.0);
+        assert_eq!(counts.hits, 0);
     }
 
     #[test]

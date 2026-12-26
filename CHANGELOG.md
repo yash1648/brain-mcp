@@ -3,6 +3,8 @@
 ## Unreleased
 - Added a versioned 50-question synthetic development dataset, a blank private held-out template, external `evaluate --dataset` input validation, explicit metric denominators, and per-category failures.
 - Documented isolated four-size retrieval benchmarks and existing data-safety test gaps without changing retrieval, storage, permissions, or MCP tools.
+- Enforced shared project visibility across FTS5, ripgrep fallback, semantic SQL, hybrid fusion, graph traversal, MCP graph neighbors, and context assembly; fixed fallback metadata filtering and semantic pre-limit filtering.
+- Stabilized hybrid ranking with deterministic graph-seed selection, chunk/graph tie-breakers, and stable result identifiers; added evaluator authorization traces and `docs/PHASE2A_RETRIEVAL_CORRECTNESS.md`.
 
 ## 0.1.0-rc.6 (CI Clippy 1.101 Compatibility Fix) — 2026-12-26
 - Moved `search::tests` module to end of `crates/brain-storage/src/search.rs` to satisfy `clippy::items_after_test_module` on Rust 1.101.0.

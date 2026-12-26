@@ -39,6 +39,7 @@ Each guide covers supported versions, automatic/manual registration, config form
 - **[Architecture Decision Records (ADRs)](adr/)** — Design rationale (`0001`–`0010`)
 - **[Benchmark Methodology](BENCHMARK_METHODOLOGY.md)** & **[Performance](PERFORMANCE.md)** — Reproducible measurements and hardware details
 - **[Phase 1 Evaluation Baseline](PHASE1_BASELINE.md)** — Versioned development fixture, private held-out template, retrieval metrics, isolated benchmarks, and safety coverage
+- **[Phase 2A Retrieval Correctness](PHASE2A_RETRIEVAL_CORRECTNESS.md)** — Project-visibility enforcement, deterministic ranking, evaluator validation, and before/after evaluation and benchmarks
 
 ## Security & Community
 

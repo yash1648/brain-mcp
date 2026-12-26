@@ -239,8 +239,7 @@ impl BrainStore {
                 return Ok(crate::search::search_ripgrep_fallback(
                     &self.vault_root,
                     &self.extra_exclusions,
-                    &q.query,
-                    q.limit.clamp(1, crate::search::MAX_SEARCH_LIMIT),
+                    q,
                 ));
             }
             return Ok(Vec::new());
@@ -322,11 +321,31 @@ impl BrainStore {
         max_results: usize,
         rel_type: Option<&str>,
     ) -> Result<Vec<crate::graph::GraphEdge>, StorageError> {
+        self.graph_neighbors_scoped(start, max_depth, max_results, rel_type, None, false)
+    }
+
+    pub fn graph_neighbors_scoped(
+        &self,
+        start: &str,
+        max_depth: usize,
+        max_results: usize,
+        rel_type: Option<&str>,
+        project_id: Option<&str>,
+        include_global: bool,
+    ) -> Result<Vec<crate::graph::GraphEdge>, StorageError> {
         let conn = Connection::open_with_flags(
             &self.state_paths.db_path,
             rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
         )?;
-        crate::graph::graph_neighbors(&conn, start, max_depth, max_results, rel_type)
+        crate::graph::graph_neighbors_scoped(
+            &conn,
+            start,
+            max_depth,
+            max_results,
+            rel_type,
+            project_id,
+            include_global,
+        )
     }
 
     pub fn graph_path(

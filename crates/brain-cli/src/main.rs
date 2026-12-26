@@ -1116,6 +1116,7 @@ fn run(cli: Cli) -> anyhow::Result<()> {
                     limit,
                     exact_phrase: exact,
                     allow_rg_fallback: true,
+                    include_global: false,
                 })?;
                 print_out(cli.json, &hits, || {
                     for h in &hits {

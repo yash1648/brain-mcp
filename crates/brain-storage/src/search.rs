@@ -1,10 +1,12 @@
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 use std::process::Command;
 
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
+use brain_core::markdown::parse_note;
+use brain_core::model::MemoryRecord;
 use brain_core::security::is_excluded_path;
 
 use crate::error::StorageError;
@@ -23,6 +25,75 @@ pub struct SearchQuery {
     pub limit: usize,
     pub exact_phrase: bool,
     pub allow_rg_fallback: bool,
+    #[serde(default)]
+    pub include_global: bool,
+}
+
+/// Project visibility policy shared by every retrieval path.
+///
+/// Unscoped requests see all notes. Project-scoped requests see notes owned by
+/// that project; callers assembling project context may additionally request
+/// explicitly global (`scope = global`, unowned) notes.
+pub fn visible_in_project(
+    note_project_id: Option<&str>,
+    note_scope: &str,
+    project_id: Option<&str>,
+    include_global: bool,
+) -> bool {
+    match project_id {
+        None => true,
+        Some(pid) => {
+            note_project_id == Some(pid)
+                || (include_global
+                    && note_project_id.is_none()
+                    && note_scope.eq_ignore_ascii_case("global"))
+        }
+    }
+}
+
+fn matches_filters(record: &MemoryRecord, q: &SearchQuery) -> bool {
+    if record.archived {
+        return false;
+    }
+    if !visible_in_project(
+        record.project_id.as_deref(),
+        record.scope.as_str(),
+        q.project_id.as_deref(),
+        q.include_global,
+    ) {
+        return false;
+    }
+    if let Some(mt) = &q.memory_type
+        && !record.memory_type.as_str().eq_ignore_ascii_case(mt)
+    {
+        return false;
+    }
+    if let Some(vs) = &q.verification_status
+        && !record.verification_status.as_str().eq_ignore_ascii_case(vs)
+    {
+        return false;
+    }
+    if let Some(after) = &q.after
+        && record.updated_at.to_rfc3339() < *after
+    {
+        return false;
+    }
+    if let Some(before) = &q.before
+        && record.updated_at.to_rfc3339() > *before
+    {
+        return false;
+    }
+    if let Some(tag) = &q.tag {
+        let clean_tag = tag.trim_start_matches('#');
+        if !record
+            .tags
+            .iter()
+            .any(|t| t.eq_ignore_ascii_case(clean_tag))
+        {
+            return false;
+        }
+    }
+    true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -94,7 +165,13 @@ pub fn search_fts(
         let mut idx = 2usize;
 
         if let Some(pid) = &q.project_id {
-            sql.push_str(&format!(" AND n.project_id = ?{idx}"));
+            if q.include_global {
+                sql.push_str(&format!(
+                    " AND (n.project_id = ?{idx} OR (n.project_id IS NULL AND LOWER(n.scope) = 'global'))"
+                ));
+            } else {
+                sql.push_str(&format!(" AND n.project_id = ?{idx}"));
+            }
             params.push(pid.clone().into());
             idx += 1;
         }
@@ -154,7 +231,7 @@ pub fn search_fts(
     }
 
     if hits.is_empty() && q.allow_rg_fallback && !q.query.trim().is_empty() {
-        hits = search_ripgrep_fallback(vault_root, extra_exclusions, &q.query, limit);
+        hits = search_ripgrep_fallback(vault_root, extra_exclusions, q);
     }
 
     Ok(hits)
@@ -163,9 +240,12 @@ pub fn search_fts(
 pub fn search_ripgrep_fallback(
     vault_root: &Path,
     extra_exclusions: &[String],
-    query: &str,
-    limit: usize,
+    q: &SearchQuery,
 ) -> Vec<SearchHit> {
+    let limit = q.limit.clamp(1, MAX_SEARCH_LIMIT);
+    if q.query.trim().is_empty() {
+        return Vec::new();
+    }
     let out = match Command::new("rg")
         .args([
             "-n",
@@ -175,7 +255,7 @@ pub fn search_ripgrep_fallback(
             "2",
             "--glob",
             "*.md",
-            query,
+            &q.query,
         ])
         .arg(vault_root)
         .output()
@@ -187,8 +267,7 @@ pub fn search_ripgrep_fallback(
         return Vec::new();
     }
     let stdout = String::from_utf8_lossy(&out.stdout);
-    let mut seen_paths = HashSet::new();
-    let mut hits = Vec::new();
+    let mut matches_by_path: BTreeMap<String, (usize, String)> = BTreeMap::new();
 
     for line in stdout.lines() {
         let mut parts = line.splitn(3, ':');
@@ -196,7 +275,10 @@ pub fn search_ripgrep_fallback(
             Some(s) => s,
             None => continue,
         };
-        let line_no = parts.next().unwrap_or("1");
+        let line_no = parts
+            .next()
+            .and_then(|s| s.parse::<usize>().ok())
+            .unwrap_or(usize::MAX);
         let snippet = parts.next().unwrap_or("").trim().to_string();
 
         let rel = match Path::new(abs_str).strip_prefix(vault_root) {
@@ -207,25 +289,77 @@ pub fn search_ripgrep_fallback(
             continue;
         }
         let rel_str = rel.to_string_lossy().replace('\\', "/");
-        if !seen_paths.insert(rel_str.clone()) {
-            continue;
+        let replace = match matches_by_path.get(&rel_str) {
+            Some((existing_line, _)) => line_no < *existing_line,
+            None => true,
+        };
+        if replace {
+            matches_by_path.insert(rel_str, (line_no, snippet));
         }
-        let id = format!("rg-{}", &blake3::hash(rel_str.as_bytes()).to_hex()[..16]);
-        let title = rel
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or(&rel_str)
-            .to_string();
+    }
+
+    let mut hits = Vec::new();
+    for (rel_str, (line_no, snippet)) in matches_by_path {
+        let raw = match std::fs::read_to_string(vault_root.join(&rel_str)) {
+            Ok(raw) => raw,
+            Err(_) => continue,
+        };
+        let parsed = parse_note(&rel_str, &raw).ok();
+        let record = parsed.as_ref().map(|p| &p.record);
+        if q.project_id.is_some()
+            || q.memory_type.is_some()
+            || q.tag.is_some()
+            || q.after.is_some()
+            || q.before.is_some()
+            || q.verification_status.is_some()
+        {
+            let Some(record) = record else {
+                continue;
+            };
+            if !matches_filters(record, q) {
+                continue;
+            }
+        }
+        let id = record
+            .map(|r| r.id.clone())
+            .unwrap_or_else(|| format!("rg-{}", &blake3::hash(rel_str.as_bytes()).to_hex()[..16]));
+        let title = record
+            .map(|r| r.title.clone())
+            .filter(|t| !t.trim().is_empty())
+            .unwrap_or_else(|| {
+                Path::new(&rel_str)
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or(&rel_str)
+                    .to_string()
+            });
+        let (memory_type, scope, project_id, verification_status) = match record {
+            Some(r) => (
+                r.memory_type.as_str().to_string(),
+                r.scope.as_str().to_string(),
+                r.project_id.clone(),
+                r.verification_status.as_str().to_string(),
+            ),
+            None => (
+                "semantic".to_string(),
+                "legacy".to_string(),
+                None,
+                "unverified".to_string(),
+            ),
+        };
 
         hits.push(SearchHit {
             path: rel_str,
             id,
             title,
-            memory_type: "semantic".to_string(),
-            scope: "legacy".to_string(),
-            project_id: None,
-            verification_status: "unverified".to_string(),
-            snippet: format!("L{line_no}: {snippet}"),
+            memory_type,
+            scope,
+            project_id,
+            verification_status,
+            snippet: format!(
+                "L{}: {snippet}",
+                if line_no == usize::MAX { 1 } else { line_no }
+            ),
             score: 1.0,
             source_backend: "ripgrep_fallback".to_string(),
         });
@@ -316,23 +450,25 @@ pub fn advanced_search(
     let limit = req.limit.clamp(1, MAX_SEARCH_LIMIT);
     let candidate_limit = (limit * 3).min(MAX_SEARCH_LIMIT);
 
+    let fts_q = SearchQuery {
+        query: req.query.clone(),
+        project_id: req.project_id.clone(),
+        memory_type: req.memory_type.clone(),
+        tag: req.tag.clone(),
+        after: req.after.clone(),
+        before: req.before.clone(),
+        verification_status: req.verification_status.clone(),
+        limit: candidate_limit,
+        exact_phrase: effective == RetrievalMode::Exact,
+        allow_rg_fallback: req.allow_rg_fallback,
+        include_global: false,
+    };
+
     let mut lexical_hits = Vec::new();
     if matches!(
         effective,
         RetrievalMode::Exact | RetrievalMode::Lexical | RetrievalMode::Hybrid
     ) {
-        let fts_q = SearchQuery {
-            query: req.query.clone(),
-            project_id: req.project_id.clone(),
-            memory_type: req.memory_type.clone(),
-            tag: req.tag.clone(),
-            after: req.after.clone(),
-            before: req.before.clone(),
-            verification_status: req.verification_status.clone(),
-            limit: candidate_limit,
-            exact_phrase: effective == RetrievalMode::Exact,
-            allow_rg_fallback: req.allow_rg_fallback,
-        };
         lexical_hits = search_fts(conn, vault_root, extra_exclusions, &fts_q)?;
     }
 
@@ -341,7 +477,7 @@ pub fn advanced_search(
     if matches!(effective, RetrievalMode::Semantic | RetrievalMode::Hybrid)
         && let Some(qvec) = query_vec
     {
-        semantic_hits = crate::semantic::search_vectors(conn, qvec, model_id, candidate_limit)?;
+        semantic_hits = crate::semantic::search_vectors(conn, qvec, model_id, &fts_q)?;
         semantic_used = true;
     }
 
@@ -385,22 +521,6 @@ pub fn advanced_search(
     }
 
     for (idx, sh) in semantic_hits.into_iter().enumerate() {
-        // Apply optional metadata filters consistently on semantic hits
-        if let Some(pid) = &req.project_id
-            && sh.project_id.as_deref() != Some(pid.as_str())
-        {
-            continue;
-        }
-        if let Some(mt) = &req.memory_type
-            && !sh.memory_type.eq_ignore_ascii_case(mt)
-        {
-            continue;
-        }
-        if let Some(vs) = &req.verification_status
-            && !sh.verification_status.eq_ignore_ascii_case(vs)
-        {
-            continue;
-        }
         let rank = idx + 1;
         let entry = by_path.entry(sh.path.clone()).or_insert_with(|| Acc {
             path: sh.path.clone(),
@@ -424,15 +544,36 @@ pub fn advanced_search(
         }
     }
 
-    // Only run 1-hop graph proximity when we already have relevant seed results
+    // Only run 1-hop graph proximity when we already have relevant seed results.
+    // Choose the seed deterministically from the best fused candidate (ties by path).
     let mut graph_neighbors_set: HashSet<String> = HashSet::new();
-    if !by_path.is_empty()
-        && let Some(top_path) = by_path.keys().next().cloned()
-        && let Ok(edges) = crate::graph::graph_neighbors(conn, &top_path, 1, 15, None)
+    let top_path = by_path
+        .values()
+        .min_by(|a, b| {
+            b.rrf
+                .partial_cmp(&a.rrf)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.path.cmp(&b.path))
+        })
+        .map(|a| a.path.clone());
+    if let Some(top_path) = top_path
+        && let Ok(edges) = crate::graph::graph_neighbors_scoped(
+            conn,
+            &top_path,
+            1,
+            15,
+            None,
+            req.project_id.as_deref(),
+            false,
+        )
     {
         for e in edges {
-            graph_neighbors_set.insert(e.source_path);
-            graph_neighbors_set.insert(e.target);
+            if e.source_path != top_path {
+                graph_neighbors_set.insert(e.source_path);
+            }
+            if e.target != top_path {
+                graph_neighbors_set.insert(e.target);
+            }
         }
     }
 
@@ -487,6 +628,7 @@ pub fn advanced_search(
             .partial_cmp(&a.score)
             .unwrap_or(std::cmp::Ordering::Equal)
             .then_with(|| a.path.cmp(&b.path))
+            .then_with(|| a.id.cmp(&b.id))
     });
     ranked.truncate(limit);
 

@@ -4,7 +4,7 @@ use brain_core::context::{AssembledContext, ContextBudget, ContextItem, assemble
 use brain_core::model::VerificationStatus;
 use brain_core::project::ProjectIdentity;
 use brain_storage::BrainStore;
-use brain_storage::search::SearchQuery;
+use brain_storage::search::{SearchQuery, visible_in_project};
 
 pub fn build_context_for_project(
     store: &BrainStore,
@@ -54,6 +54,12 @@ pub fn build_context_for_project(
     for candidate in ["Brain/Memory/Active-Tasks.md", "Memory/Active-Tasks.md"] {
         if store.vault_root.join(candidate).exists()
             && let Ok(parsed) = store.recall(candidate)
+            && visible_in_project(
+                parsed.record.project_id.as_deref(),
+                parsed.record.scope.as_str(),
+                Some(&project.id),
+                true,
+            )
         {
             let excerpt: String = parsed
                 .record
@@ -77,6 +83,8 @@ pub fn build_context_for_project(
     let search_term = query.unwrap_or(&project.name);
     let hits = store.search(&SearchQuery {
         query: search_term.to_string(),
+        project_id: Some(project.id.clone()),
+        include_global: true,
         limit: 12,
         allow_rg_fallback: true,
         ..Default::default()
@@ -108,6 +116,12 @@ pub fn build_context_for_project(
     ] {
         if Path::new(&store.vault_root).join(candidate).exists()
             && let Ok(parsed) = store.recall(candidate)
+            && visible_in_project(
+                parsed.record.project_id.as_deref(),
+                parsed.record.scope.as_str(),
+                Some(&project.id),
+                true,
+            )
         {
             let excerpt: String = parsed
                 .record
