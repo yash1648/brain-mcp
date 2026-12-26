@@ -79,27 +79,66 @@ pub fn build_context_for_project(
         }
     }
 
-    // Decisions & verified knowledge matching query or project name
-    let search_term = query.unwrap_or(&project.name);
-    let hits = store.search(&SearchQuery {
-        query: search_term.to_string(),
+    // Decisions & verified knowledge relevant to an explicit objective/query;
+    // without one, keep the compact project-name startup lookup unchanged.
+    let objective_terms: Vec<String> = objective
+        .filter(|o| !o.trim().is_empty())
+        .map(brain_storage::search::meaningful_query_terms)
+        .unwrap_or_default();
+    let query_terms: Vec<String> = query
+        .filter(|q| !q.trim().is_empty())
+        .map(brain_storage::search::meaningful_query_terms)
+        .unwrap_or_default();
+    let objective_driven = !objective_terms.is_empty() || !query_terms.is_empty();
+    let mut search_terms: Vec<String> = Vec::new();
+    for term in objective_terms.iter().chain(query_terms.iter()) {
+        if !search_terms.contains(term) {
+            search_terms.push(term.clone());
+        }
+    }
+    let search_term = if objective_driven {
+        search_terms.join(" ")
+    } else {
+        project.name.clone()
+    };
+    let mut hits = store.search(&SearchQuery {
+        query: search_term.clone(),
         project_id: Some(project.id.clone()),
         include_global: true,
         limit: 12,
         allow_rg_fallback: true,
         ..Default::default()
     })?;
+    if objective_driven {
+        // Prioritize project memories, decisions and verified solutions that
+        // actually overlap the objective; drop unrelated notes.
+        hits.retain(|h| {
+            let text = format!("{} {} {}", h.title, h.snippet, h.passage).to_ascii_lowercase();
+            search_terms.iter().any(|t| text.contains(t.as_str()))
+        });
+    }
 
     for hit in hits {
         let status = VerificationStatus::parse(&hit.verification_status)
             .unwrap_or(VerificationStatus::Unverified);
-        let priority = if hit.memory_type == "decision" {
+        let mut priority: u8 = if hit.memory_type == "decision" {
             4
         } else if status == VerificationStatus::Verified {
             5
         } else {
             6
         };
+        if objective_driven {
+            let text =
+                format!("{} {} {}", hit.title, hit.snippet, hit.passage).to_ascii_lowercase();
+            let overlap = search_terms
+                .iter()
+                .filter(|t| text.contains(t.as_str()))
+                .count();
+            if overlap >= 2 {
+                priority = priority.saturating_sub(1);
+            }
+        }
         items.push(ContextItem {
             priority,
             category: hit.memory_type,

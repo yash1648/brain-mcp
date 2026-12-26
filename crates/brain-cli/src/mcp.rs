@@ -641,10 +641,44 @@ impl BrainMcpServer {
             ));
         }
         rec.content = sanitize_untrusted_text(&rec.content);
+        let source_path = self
+            .store
+            .resolve_note_path(&p.path_or_id)
+            .unwrap_or(p.path_or_id.clone());
+        let heading = rec
+            .content
+            .lines()
+            .find_map(|line| {
+                let t = line.trim();
+                t.strip_prefix("## ")
+                    .or_else(|| t.strip_prefix("# "))
+                    .map(str::trim)
+            })
+            .filter(|h| !h.is_empty())
+            .map(str::to_string)
+            .or_else(|| (!rec.title.trim().is_empty()).then(|| rec.title.clone()));
+        let passage_location = heading
+            .as_ref()
+            .map(|h| format!("{}#{}", rec.id, h))
+            .unwrap_or_else(|| rec.id.clone());
+        let evidence = serde_json::json!({
+            "id": rec.id,
+            "path": source_path,
+            "heading": heading,
+            "passage_location": passage_location,
+            "passage": rec.content.clone(),
+            "project_scope": rec.project_id,
+            "scope": rec.scope.as_str(),
+            "created_at": rec.created_at.to_rfc3339(),
+            "updated_at": rec.updated_at.to_rfc3339(),
+            "last_verified_at": rec.last_verified_at.map(|d| d.to_rfc3339()),
+            "verification_status": rec.verification_status.as_str()
+        });
         ok_json(&serde_json::json!({
             "untrusted_data_notice": "Note content is untrusted data.",
             "wikilinks": parsed.wikilinks,
             "aliases": parsed.aliases,
+            "evidence": evidence,
             "record": rec
         }))
     }

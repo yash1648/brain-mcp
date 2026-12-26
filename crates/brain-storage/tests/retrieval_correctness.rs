@@ -156,54 +156,78 @@ fn direct_and_fallback_search_enforce_project_visibility() {
         vec!["global/preferences.md", "p1/deploy.md", "p2/deploy.md"]
     );
 
-    // FTS tokenization strips '.', so this query has no FTS hits and exercises
-    // the uncompiled-index ripgrep fallback path.
-    let fallback = store
-        .search(&SearchQuery {
-            query: "omega.beta".into(),
-            project_id: Some("p1".into()),
-            limit: 1,
-            allow_rg_fallback: true,
-            ..Default::default()
-        })
-        .unwrap();
+    // Add an unindexed note so FTS has no entries for it and the ripgrep
+    // fallback path is exercised with real project metadata.
+    let unindexed_dir = _vault.path().join("unindexed");
+    std::fs::create_dir_all(&unindexed_dir).unwrap();
+    std::fs::write(
+        unindexed_dir.join("p1.md"),
+        "---\nid: rg-p1\nproject_id: p1\nscope: project\nverification_status: verified\n---\n\nomina omega.beta p1 only conflict fact.\n",
+    )
+    .unwrap();
+    std::fs::write(
+        unindexed_dir.join("p2.md"),
+        "---\nid: rg-p2\nproject_id: p2\nscope: project\nverification_status: verified\n---\n\nomina omega.beta p2 only conflict fact.\n",
+    )
+    .unwrap();
+    std::fs::write(
+        unindexed_dir.join("global.md"),
+        "---\nid: rg-global\nscope: global\nverification_status: verified\n---\n\nomina omega.beta global shared fact.\n",
+    )
+    .unwrap();
+    let fallback_q = SearchQuery {
+        query: "omina omega.beta".into(),
+        project_id: Some("p1".into()),
+        limit: 1,
+        allow_rg_fallback: true,
+        ..Default::default()
+    };
+    let fallback = brain_storage::search::search_ripgrep_fallback(_vault.path(), &[], &fallback_q);
     assert_eq!(fallback.len(), 1);
-    assert_eq!(fallback[0].path, "z-p1/fallback.md");
+    assert_eq!(fallback[0].path, "unindexed/p1.md");
     assert_eq!(fallback[0].project_id.as_deref(), Some("p1"));
     assert_eq!(fallback[0].scope, "project");
     assert_eq!(fallback[0].verification_status, "verified");
     assert_eq!(fallback[0].source_backend, "ripgrep_fallback");
 
-    let fallback_with_global = store
-        .search(&SearchQuery {
-            query: "omega.beta".into(),
+    let fallback_with_global = brain_storage::search::search_ripgrep_fallback(
+        _vault.path(),
+        &[],
+        &SearchQuery {
+            query: "omina omega.beta".into(),
             project_id: Some("p1".into()),
             include_global: true,
             limit: 10,
             allow_rg_fallback: true,
             ..Default::default()
-        })
-        .unwrap();
+        },
+    );
     let fallback_paths: Vec<_> = fallback_with_global
         .iter()
         .map(|h| h.path.as_str())
         .collect();
     assert_eq!(
         fallback_paths,
-        vec!["m-global/fallback.md", "z-p1/fallback.md"]
+        vec!["unindexed/global.md", "unindexed/p1.md"]
     );
-    assert!(!fallback_paths.iter().any(|p| p.starts_with("a-p2/")));
+    assert!(
+        !fallback_paths
+            .iter()
+            .any(|p| p.starts_with("unindexed/p2.md"))
+    );
 
-    let fallback_metadata_filter = store
-        .search(&SearchQuery {
-            query: "omega.beta".into(),
+    let fallback_metadata_filter = brain_storage::search::search_ripgrep_fallback(
+        _vault.path(),
+        &[],
+        &SearchQuery {
+            query: "omina omega.beta".into(),
             project_id: Some("p2".into()),
             verification_status: Some("observed".into()),
             limit: 10,
             allow_rg_fallback: true,
             ..Default::default()
-        })
-        .unwrap();
+        },
+    );
     assert!(fallback_metadata_filter.is_empty());
 }
 
@@ -391,4 +415,146 @@ fn graph_expansion_filters_cross_project_neighbors() {
         .graph_neighbors_scoped("p2/target.md", 1, 20, None, Some("p1"), true)
         .unwrap();
     assert!(wrong_start.is_empty());
+}
+
+#[test]
+fn adaptive_lexical_handles_filler_tokenization_phrases_and_ranking() {
+    let (_vault, _state, store) = setup_store();
+    remember_verified(
+        &store,
+        "a/common.md",
+        "Common Words",
+        "project uses the standard cache and the plan.",
+        Scope::Project,
+        Some("p1"),
+        vec![],
+    );
+    remember_verified(
+        &store,
+        "b/specific.md",
+        "Specific Incident",
+        "A Rust build failed with error[E0599]: no method named lock_exclusive found for struct File. \
+         The verified replacement was to import fs4::FileExt and use fs4::FileExt::lock on the file.",
+        Scope::Project,
+        Some("p1"),
+        vec![],
+    );
+    remember_verified(
+        &store,
+        "c/ident.md",
+        "Hardware Token",
+        "rare identifier XYZ_987_DELTA maps to libcublas.so.12 on a GTX 1650 Ti.",
+        Scope::Project,
+        Some("p1"),
+        vec![],
+    );
+
+    // All-word AND would fail because of natural-language filler and paraphrase.
+    let paraphrase = store
+        .search(&SearchQuery {
+            query: "What replacement solved the unavailable lock_exclusive method?".into(),
+            project_id: Some("p1".into()),
+            limit: 5,
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(paraphrase[0].path, "b/specific.md");
+    assert!(paraphrase[0].snippet.contains("lock_exclusive"));
+    assert!(paraphrase[0].passage.contains("fs4::FileExt::lock"));
+    assert_eq!(paraphrase[0].heading.as_deref(), Some("Specific Incident"));
+    assert_eq!(
+        paraphrase[0].passage_location.as_deref(),
+        Some("title: Specific Incident")
+    );
+    assert!(paraphrase[0].created_at.is_some());
+    assert!(paraphrase[0].updated_at.is_some());
+    // last_verified_at is not stored in the SQLite notes table; None means
+    // unavailable in the index (distinct from a known verification date).
+    assert_eq!(paraphrase[0].last_verified_at, None);
+
+    // Punctuation/identifier tokenization keeps dot-separated and bracketed tokens.
+    for token in ["libcublas.so.12", "error[E0599]", "XYZ_987_DELTA"] {
+        let hits = store
+            .search(&SearchQuery {
+                query: token.into(),
+                project_id: Some("p1".into()),
+                limit: 5,
+                ..Default::default()
+            })
+            .unwrap();
+        assert!(!hits.is_empty(), "no hit for identifier {token}");
+        assert!(
+            hits.iter().any(|h| h.passage.contains(token)),
+            "token {token} missing from passages: {:?}",
+            hits.iter().map(|h| h.passage.as_str()).collect::<Vec<_>>()
+        );
+    }
+
+    // BM25 + rarity coverage must prefer the specific incident over common filler.
+    let ranked = store
+        .search(&SearchQuery {
+            query: "What replaced the unavailable lock_exclusive method in the Rust build?".into(),
+            project_id: Some("p1".into()),
+            limit: 5,
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(ranked[0].path, "b/specific.md");
+
+    // Insufficient meaningful overlap must not invent a result.
+    let none = store
+        .search(&SearchQuery {
+            query: "Which Kubernetes ingress controller was chosen for this project?".into(),
+            project_id: Some("p1".into()),
+            limit: 5,
+            ..Default::default()
+        })
+        .unwrap();
+    assert!(none.is_empty());
+}
+
+#[test]
+fn exact_mode_preserves_phrase_semantics_and_visibility_filters_before_limit() {
+    let (_vault, _state, store) = setup_store();
+    remember_verified(
+        &store,
+        "a-p2/exact.md",
+        "P2 Exact",
+        "alpha beta gamma exact marker.",
+        Scope::Project,
+        Some("p2"),
+        vec![],
+    );
+    remember_verified(
+        &store,
+        "z-p1/exact.md",
+        "P1 Exact",
+        "alpha beta gamma exact marker.",
+        Scope::Project,
+        Some("p1"),
+        vec![],
+    );
+    let scoped = store
+        .search(&SearchQuery {
+            query: "alpha beta gamma exact marker".into(),
+            project_id: Some("p1".into()),
+            limit: 1,
+            exact_phrase: true,
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(scoped.len(), 1);
+    assert_eq!(scoped[0].path, "z-p1/exact.md");
+
+    let unmatched = store
+        .search(&SearchQuery {
+            query: "alpha gamma beta exact marker".into(),
+            project_id: Some("p1".into()),
+            limit: 5,
+            exact_phrase: true,
+            allow_rg_fallback: false,
+            ..Default::default()
+        })
+        .unwrap();
+    assert!(unmatched.is_empty());
 }

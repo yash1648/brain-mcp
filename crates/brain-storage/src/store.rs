@@ -448,8 +448,8 @@ impl BrainStore {
         )
     }
 
-    pub fn recall(&self, path_or_id: &str) -> Result<ParsedNote, StorageError> {
-        let rel_path = if self.state_paths.db_path.exists() {
+    pub fn resolve_note_path(&self, path_or_id: &str) -> Result<String, StorageError> {
+        if self.state_paths.db_path.exists() {
             let conn = Connection::open_with_flags(
                 &self.state_paths.db_path,
                 rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY
@@ -462,10 +462,14 @@ impl BrainStore {
                     |r| r.get(0),
                 )
                 .ok();
-            found.unwrap_or_else(|| path_or_id.to_string())
+            Ok(found.unwrap_or_else(|| path_or_id.to_string()))
         } else {
-            path_or_id.to_string()
-        };
+            Ok(path_or_id.to_string())
+        }
+    }
+
+    pub fn recall(&self, path_or_id: &str) -> Result<ParsedNote, StorageError> {
+        let rel_path = self.resolve_note_path(path_or_id)?;
 
         let clean_rel = validate_rel_path(&rel_path)?;
         let full =

@@ -5,6 +5,7 @@
 - Documented isolated four-size retrieval benchmarks and existing data-safety test gaps without changing retrieval, storage, permissions, or MCP tools.
 - Enforced shared project visibility across FTS5, ripgrep fallback, semantic SQL, hybrid fusion, graph traversal, MCP graph neighbors, and context assembly; fixed fallback metadata filtering and semantic pre-limit filtering.
 - Stabilized hybrid ranking with deterministic graph-seed selection, chunk/graph tie-breakers, and stable result identifiers; added evaluator authorization traces and `docs/PHASE2A_RETRIEVAL_CORRECTNESS.md`.
+- Added adaptive two-tier BM25 lexical retrieval (high-precision AND, relaxed IDF-coverage OR with stopword filtering and identifier/phrase preservation), cross-method answerability agreement in hybrid ranking, verbatim evidence fields in search/recall, and objective-aware context assembly; documented results in `docs/PHASE2B_RETRIEVAL_EFFECTIVENESS.md`.
 
 ## 0.1.0-rc.6 (CI Clippy 1.101 Compatibility Fix) — 2026-12-26
 - Moved `search::tests` module to end of `crates/brain-storage/src/search.rs` to satisfy `clippy::items_after_test_module` on Rust 1.101.0.

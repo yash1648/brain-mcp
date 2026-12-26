@@ -241,6 +241,8 @@ pub struct TraceHit {
     pub id: String,
     pub path: String,
     pub score: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub semantic_score: Option<f64>,
     pub backends: Vec<String>,
     pub authorized: bool,
     pub explanation: Option<brain_core::ranking::ScoreBreakdown>,
@@ -591,6 +593,7 @@ pub fn run_evaluation_with_options(
                             .unwrap_or_else(|| hit.id.clone()),
                         path: hit.path.clone(),
                         score: hit.score,
+                        semantic_score: hit.semantic_score,
                         backends: hit.backends.clone(),
                         authorized: is_authorized(q, &hit.path, &path_projects),
                         explanation: hit.explanation.clone(),
@@ -682,6 +685,13 @@ mod tests {
             snippet: snippet.to_string(),
             score: 1.0,
             backends: vec!["fts5".into()],
+            semantic_score: None,
+            passage: snippet.to_string(),
+            heading: None,
+            passage_location: None,
+            created_at: None,
+            updated_at: None,
+            last_verified_at: None,
             explanation: None,
         }
     }

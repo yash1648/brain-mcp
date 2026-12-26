@@ -40,6 +40,7 @@ Each guide covers supported versions, automatic/manual registration, config form
 - **[Benchmark Methodology](BENCHMARK_METHODOLOGY.md)** & **[Performance](PERFORMANCE.md)** — Reproducible measurements and hardware details
 - **[Phase 1 Evaluation Baseline](PHASE1_BASELINE.md)** — Versioned development fixture, private held-out template, retrieval metrics, isolated benchmarks, and safety coverage
 - **[Phase 2A Retrieval Correctness](PHASE2A_RETRIEVAL_CORRECTNESS.md)** — Project-visibility enforcement, deterministic ranking, evaluator validation, and before/after evaluation and benchmarks
+- **[Phase 2B Retrieval Effectiveness](PHASE2B_RETRIEVAL_EFFECTIVENESS.md)** — Adaptive lexical retrieval, answerability ablations, evidence-rich responses, objective-aware context, metrics and performance
 
 ## Security & Community
 
