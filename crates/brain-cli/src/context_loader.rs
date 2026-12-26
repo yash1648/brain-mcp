@@ -50,6 +50,42 @@ pub fn build_context_for_project(
         });
     }
 
+    // Active ops tasks for this project (from OpsStore)
+    if let Ok(tasks) = store.ops().list_tasks(Some(&project.id)) {
+        let active: Vec<String> = tasks
+            .into_iter()
+            .filter(|t| {
+                matches!(
+                    t.status,
+                    brain_core::ops::TaskStatus::Claimed
+                        | brain_core::ops::TaskStatus::InProgress
+                        | brain_core::ops::TaskStatus::HandoffPending
+                        | brain_core::ops::TaskStatus::Ready
+                )
+            })
+            .take(3)
+            .map(|t| {
+                format!(
+                    "- [{}] {} (id={}, gen={}, owner={})",
+                    format!("{:?}", t.status).to_ascii_lowercase(),
+                    t.title,
+                    t.id,
+                    t.ownership_generation,
+                    t.assigned_harness.as_deref().unwrap_or("unassigned")
+                )
+            })
+            .collect();
+        if !active.is_empty() {
+            items.push(ContextItem {
+                priority: 2,
+                category: "active_ops_tasks".into(),
+                source: "ops/tasks".into(),
+                verification_status: VerificationStatus::Observed,
+                content: active.join("\n"),
+            });
+        }
+    }
+
     // Active tasks / blockers from canonical vault note if present
     for candidate in ["Brain/Memory/Active-Tasks.md", "Memory/Active-Tasks.md"] {
         if store.vault_root.join(candidate).exists()
@@ -207,8 +243,9 @@ pub fn build_context_for_project_v2(
 ) -> Result<AssembledContext, brain_storage::StorageError> {
     use brain_core::context::ContextProfile;
     let effective_query = match query {
-        Some(q) if !q.trim().is_empty() => q.to_string(),
-        _ => match profile {
+        Some(q) if !q.trim().is_empty() => Some(q.to_string()),
+        _ if objective.is_some_and(|o| !o.trim().is_empty()) => None,
+        _ => Some(match profile {
             ContextProfile::Debugging => format!("{} error incident", project.name),
             ContextProfile::Security => format!("{} security traversal", project.name),
             ContextProfile::Planning | ContextProfile::Review => {
@@ -217,7 +254,13 @@ pub fn build_context_for_project_v2(
             ContextProfile::Release => format!("{} release benchmark", project.name),
             ContextProfile::Research => format!("{} architecture", project.name),
             ContextProfile::Resume | ContextProfile::Coding => project.name.clone(),
-        },
+        }),
     };
-    build_context_for_project(store, project, objective, Some(&effective_query), budget)
+    build_context_for_project(
+        store,
+        project,
+        objective,
+        effective_query.as_deref(),
+        budget,
+    )
 }

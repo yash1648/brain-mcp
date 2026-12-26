@@ -623,6 +623,23 @@ impl BrainStore {
             && let Ok(bytes) = std::fs::read(&path)
             && let Ok(prev) = serde_json::from_slice::<SessionCheckpoint>(&bytes)
         {
+            let unchanged = prev.project_id == cp.project_id
+                && prev.harness == cp.harness
+                && prev.session_id == cp.session_id
+                && prev.objective == cp.objective
+                && prev.git_branch == cp.git_branch
+                && prev.git_commit == cp.git_commit
+                && prev.working_tree_dirty == cp.working_tree_dirty
+                && prev.completed_work == cp.completed_work
+                && prev.modified_files == cp.modified_files
+                && prev.test_results == cp.test_results
+                && prev.known_blockers == cp.known_blockers
+                && prev.next_actions == cp.next_actions
+                && prev.acceptance_criteria == cp.acceptance_criteria
+                && prev.superseded == cp.superseded;
+            if unchanged {
+                return Ok(prev);
+            }
             cp.revision = prev.revision + 1;
         }
         cp.timestamp = Utc::now();

@@ -179,7 +179,7 @@ pub struct UpdateParams {
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct CheckpointParams {
     pub cwd: Option<String>,
-    pub harness: String,
+    pub harness: Option<String>,
     pub session_id: String,
     pub session_token: String,
     pub objective: String,
@@ -302,7 +302,7 @@ pub struct LearnSubmitParams {
     pub scope: Option<String>,
     pub project_id: Option<String>,
     pub cwd: Option<String>,
-    pub harness: String,
+    pub harness: Option<String>,
     pub session_id: Option<String>,
     pub session_token: Option<String>,
     pub task_id: Option<String>,
@@ -695,7 +695,19 @@ impl BrainMcpServer {
     ) -> Result<String, McpError> {
         ensure_cwd_binding(&self.store, p.cwd.as_deref().map(Path::new))?;
         let proj = pinned_project(&self.store)?;
-        let budget = ContextBudget::from_tokens(p.budget.or(p.max_tokens).unwrap_or(2000));
+        let default_tokens = if p.objective.as_deref().is_none_or(|s| s.trim().is_empty())
+            && p.query.as_deref().is_none_or(|s| s.trim().is_empty())
+            && p.profile.is_none()
+        {
+            700
+        } else {
+            2000
+        };
+        let mut budget =
+            ContextBudget::from_tokens(p.budget.or(p.max_tokens).unwrap_or(default_tokens));
+        if default_tokens == 700 && p.budget.is_none() && p.max_tokens.is_none() {
+            budget.max_chars = budget.max_chars.min(2800);
+        }
         let ctx = if let Some(prof_str) = p.profile.as_deref() {
             let prof = brain_core::context::ContextProfile::parse(prof_str)
                 .unwrap_or(brain_core::context::ContextProfile::Coding);
@@ -847,15 +859,24 @@ impl BrainMcpServer {
             .require_capability(brain_core::security::CapabilityScope::OperationalWrite)
             .map_err(map_storage_err)?;
         let sess = verify_bound_session(&self.store, &proj.id, &p.session_id, &p.session_token)?;
-        if sess.harness != p.harness {
-            return Err(McpError::invalid_params(
-                "checkpoint harness does not match bound session harness",
-                None,
-            ));
-        }
+        let harness = match p
+            .harness
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            Some(h) if h != sess.harness => {
+                return Err(McpError::invalid_params(
+                    "checkpoint harness does not match bound session harness",
+                    None,
+                ));
+            }
+            Some(h) => h.to_string(),
+            None => sess.harness.clone(),
+        };
         let cp = SessionCheckpoint {
             project_id: proj.id,
-            harness: p.harness,
+            harness,
             session_id: p.session_id,
             objective: p.objective,
             git_branch: proj.branch,
@@ -1267,7 +1288,13 @@ impl BrainMcpServer {
             Some(sid) => {
                 let token = p.session_token.as_deref().unwrap_or("");
                 let sess = verify_bound_session(&self.store, &pid, sid, token)?;
-                if sess.harness != p.harness {
+                if let Some(h) = p
+                    .harness
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    && sess.harness != h
+                {
                     return Err(McpError::invalid_params(
                         "candidate harness does not match bound session harness",
                         None,
@@ -1284,6 +1311,23 @@ impl BrainMcpServer {
                 }
                 None
             }
+        };
+        let harness = match p
+            .harness
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            Some(h) => h.to_string(),
+            None => bound_session
+                .as_ref()
+                .map(|s| s.harness.clone())
+                .ok_or_else(|| {
+                    McpError::invalid_params(
+                        "harness is required when no bound session_id is provided",
+                        None,
+                    )
+                })?,
         };
         if let Some(tid) = p.task_id.as_deref() {
             require_task_in_project(&self.store, tid)?;
@@ -1308,7 +1352,7 @@ impl BrainMcpServer {
             .submit_candidate(
                 Some(pid),
                 scope,
-                &p.harness,
+                &harness,
                 p.session_id,
                 p.task_id,
                 cat,
