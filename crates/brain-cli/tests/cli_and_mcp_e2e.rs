@@ -330,6 +330,47 @@ fn cli_evaluate_and_graph_commands() {
     assert!(ev.status.success());
     let report: serde_json::Value = serde_json::from_slice(&ev.stdout).unwrap();
     assert_eq!(report["dataset_notes"], 14);
-    assert_eq!(report["dev_queries"], 32);
-    assert_eq!(report["held_out_queries"], 32);
+    assert_eq!(report["dev_queries"], 50);
+    assert_eq!(report["held_out_queries"], 0);
+
+    let external = state.path().join("private-evaluation.json");
+    std::fs::write(&external, include_str!("../../../evaluation/dev-v1.json")).unwrap();
+    let output = Command::new(brain_bin())
+        .args([
+            "--vault",
+            v,
+            "--state-dir",
+            s,
+            "--json",
+            "evaluate",
+            "--dataset",
+            external.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let external_report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        external_report["dataset_hash_blake3"],
+        report["dataset_hash_blake3"]
+    );
+
+    let mut invalid: serde_json::Value =
+        serde_json::from_str(include_str!("../../../evaluation/dev-v1.json")).unwrap();
+    invalid["questions"][1]["id"] = invalid["questions"][0]["id"].clone();
+    std::fs::write(&external, serde_json::to_vec(&invalid).unwrap()).unwrap();
+    let output = Command::new(brain_bin())
+        .args([
+            "--vault",
+            v,
+            "--state-dir",
+            s,
+            "evaluate",
+            "--dataset",
+            external.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("duplicate"));
 }

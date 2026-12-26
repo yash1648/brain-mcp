@@ -38,6 +38,7 @@ Each guide covers supported versions, automatic/manual registration, config form
 - **[Architecture Overview](architecture/overview.md)** — Crate responsibilities, storage separation, and continuity model
 - **[Architecture Decision Records (ADRs)](adr/)** — Design rationale (`0001`–`0010`)
 - **[Benchmark Methodology](BENCHMARK_METHODOLOGY.md)** & **[Performance](PERFORMANCE.md)** — Reproducible measurements and hardware details
+- **[Phase 1 Evaluation Baseline](PHASE1_BASELINE.md)** — Versioned development fixture, private held-out template, retrieval metrics, isolated benchmarks, and safety coverage
 
 ## Security & Community
 

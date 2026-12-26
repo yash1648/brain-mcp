@@ -494,6 +494,7 @@ Options:
       --state-dir <STATE_DIR>    Override XDG state directory for SQLite index, locks, checkpoints, and backups [env: BRAIN_STATE_DIR=]
       --json                     Emit structured JSON to stdout
       --split <SPLIT>            
+      --dataset <DATASET>        Versioned JSON dataset outside the repository is accepted
       --read-only                Enforce read-only mode (reject all mutating operations)
       --capability <CAPABILITY>  Scoped capability level (read, operational-write, candidate-memory-write, trusted-memory-write)
   -h, --help                     Print help

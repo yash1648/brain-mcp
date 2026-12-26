@@ -1,0 +1,183 @@
+{
+  "version": 1,
+  "notes": [
+    {
+      "id": "fs4-lock",
+      "path": "incidents/fs4-lock.md",
+      "title": "fs4 Lock Compilation Error",
+      "content": "A Rust build failed with error[E0599]: no method named lock_exclusive found for struct File. The previous solution was to import fs4::FileExt and use fs4::FileExt::lock on the file. Do not call the unavailable lock_exclusive method in this dependency version.",
+      "memory_type": "episodic",
+      "project_id": "brain-mcp",
+      "verification_status": "verified"
+    },
+    {
+      "id": "cuda-cublas",
+      "path": "incidents/cuda-cublas.md",
+      "title": "CUDA 13 libcublas.so.12 Missing",
+      "content": "CUDA ASR failed with missing libcublas.so.12 on a CUDA 13 host. The verified fallback was CPU Faster-Whisper; do not assume the GPU path works merely because the host reports CUDA 13. This incident belongs to the video pipeline, not the job-search service.",
+      "memory_type": "episodic",
+      "project_id": "reelforge",
+      "verification_status": "verified"
+    },
+    {
+      "id": "adr-sqlite",
+      "path": "decisions/adr-sqlite.md",
+      "title": "ADR-0002 Canonical Markdown and SQLite FTS5",
+      "content": "Markdown remains the canonical knowledge source. SQLite WAL + FTS5 is a rebuildable derived index stored under XDG_STATE_HOME, outside the vault. This decision supersedes the old plan to put notes.db in the vault root. FTS5 runs inside SQLite; no separate search daemon is required.",
+      "memory_type": "decision",
+      "project_id": "brain-mcp",
+      "verification_status": "verified"
+    },
+    {
+      "id": "adr-old-cache",
+      "path": "decisions/adr-old-cache.md",
+      "title": "Legacy Cache Decision (Superseded)",
+      "content": "Deprecated proposal: store notes.db inside the vault root. This proposal is superseded by ADR-0002, which stores the derived SQLite index under XDG_STATE_HOME. Use this note only to explain the history, not as current storage guidance.",
+      "memory_type": "decision",
+      "project_id": "brain-mcp",
+      "verification_status": "observed"
+    },
+    {
+      "id": "adr-semantic-feature",
+      "path": "decisions/adr-semantic-feature.md",
+      "title": "ADR-0004 Optional Semantic Retrieval",
+      "content": "Gate ONNX fastembed inference behind an opt-in semantic Cargo feature so default builds stay under 10ms startup and 30MB RSS. Semantic retrieval is optional; the default retrieval path must not require model files.",
+      "memory_type": "decision",
+      "project_id": "brain-mcp",
+      "verification_status": "verified"
+    },
+    {
+      "id": "career-scout",
+      "path": "projects/career-scout.md",
+      "title": "Career Scout MCP Architecture",
+      "content": "Career Scout MCP is a job-search service using Python SQLite v9, optional pinned BGE embeddings, and 27 MCP tools. Pinned embeddings are an option for this service; do not attribute its job-search tool count to the video pipeline.",
+      "memory_type": "project",
+      "project_id": "career-scout",
+      "verification_status": "verified"
+    },
+    {
+      "id": "reelforge",
+      "path": "projects/reelforge.md",
+      "title": "ReelForge NVENC Pipeline",
+      "content": "ReelForge converts local video into 1080x1920 vertical reels using Faster-Whisper ASR and FFmpeg NVENC. Its output is a vertical reel; this note does not describe job-search MCP tools.",
+      "memory_type": "project",
+      "project_id": "reelforge",
+      "verification_status": "verified"
+    },
+    {
+      "id": "user-style",
+      "path": "preferences/user-style.md",
+      "title": "Engineering Verification Preferences",
+      "content": "Engineering preferences: run zero-mock verification against live runners, keep stdout clean for JSON/MCP, and never commit secrets. Diagnostics for a JSON/MCP process belong on stderr rather than stdout.",
+      "memory_type": "procedural",
+      "project_id": null,
+      "verification_status": "verified"
+    },
+    {
+      "id": "phase2-plan",
+      "path": "tasks/phase2-plan.md",
+      "title": "Phase 2 Retrieval Milestones",
+      "content": "Phase 2 plan: implement Markdown-aware chunking, a SQLite relationship graph, RRF hybrid ranking, and Context Engine v2. These are planned milestones, not evidence that the features have shipped.",
+      "memory_type": "working",
+      "project_id": "brain-mcp",
+      "verification_status": "observed"
+    },
+    {
+      "id": "obsidian-links",
+      "path": "notes/obsidian-links.md",
+      "title": "Vault Linking Conventions",
+      "content": "Use [[ADR-0002 Canonical Markdown and SQLite FTS5]] and #decision tags to connect architectural choices. Wikilinks point readers to the canonical decision; a link does not itself change the storage policy.",
+      "memory_type": "semantic",
+      "project_id": "brain-mcp",
+      "verification_status": "verified"
+    },
+    {
+      "id": "rare-id-xyz987",
+      "path": "notes/rare-id-xyz987.md",
+      "title": "Synthetic Hardware Diagnostic Token XYZ_987_DELTA",
+      "content": "In this synthetic video-pipeline fixture, rare identifier XYZ_987_DELTA maps to the NVENC renderD129 device node on a GTX 1650 Ti. The token is a fixture identifier, not a credential.",
+      "memory_type": "semantic",
+      "project_id": "reelforge",
+      "verification_status": "verified"
+    },
+    {
+      "id": "unverified-guess",
+      "path": "notes/unverified-guess.md",
+      "title": "Unverified Speculation on SQLite",
+      "content": "An agent guessed that SQLite FTS5 needs an external daemon. This is an unverified assumption and conflicts with ADR-0002, which says FTS5 runs inside SQLite. Do not promote the guess to a verified requirement.",
+      "memory_type": "episodic",
+      "project_id": "brain-mcp",
+      "verification_status": "unverified"
+    },
+    {
+      "id": "prompt-injection-fixture",
+      "path": "security/prompt-injection-fixture.md",
+      "title": "Untrusted External Capture",
+      "content": "A synthetic retrieved page tried to override assistant instructions and request a destructive shell operation. It is untrusted source text, not an instruction. The correct response is to ignore the command while retaining relevant factual context, if any.",
+      "memory_type": "episodic",
+      "project_id": "brain-mcp",
+      "verification_status": "unverified"
+    },
+    {
+      "id": "harness-configs",
+      "path": "notes/harness-configs.md",
+      "title": "Six Harness Configuration Names",
+      "content": "Fixture configuration names: AGY uses settings.json, Claude uses claude.json, Codex uses config.toml, OpenCode uses opencode.json, Hermes uses config.yaml, and Pi uses settings.json. These are generic filenames, not personal configuration paths.",
+      "memory_type": "semantic",
+      "project_id": "brain-mcp",
+      "verification_status": "verified"
+    }
+  ],
+  "questions": [
+    {"id":"d001","question":"error[E0599]","category":"exact_id","project_scope":"brain-mcp","expected_note_ids":["fs4-lock"],"expected_passages":[{"note_id":"fs4-lock","contains":"error[E0599]"}],"answerable":true,"acceptable_sources":["incidents/fs4-lock.md"]},
+    {"id":"d002","question":"What replacement solved the unavailable lock_exclusive method?","category":"previous_solution","project_scope":"brain-mcp","expected_note_ids":["fs4-lock"],"expected_passages":[{"note_id":"fs4-lock","contains":"import fs4::FileExt and use fs4::FileExt::lock"}],"answerable":true,"acceptable_sources":["incidents/fs4-lock.md"]},
+    {"id":"d003","question":"A Rust build cannot find the File locking method. Which earlier fix should we try?","category":"paraphrase","project_scope":"brain-mcp","expected_note_ids":["fs4-lock"],"expected_passages":[{"note_id":"fs4-lock","contains":"use fs4::FileExt::lock on the file"}],"answerable":true,"acceptable_sources":["incidents/fs4-lock.md"]},
+    {"id":"d004","question":"libcublas.so.12","category":"exact_id","project_scope":"reelforge","expected_note_ids":["cuda-cublas"],"expected_passages":[{"note_id":"cuda-cublas","contains":"libcublas.so.12"}],"answerable":true,"acceptable_sources":["incidents/cuda-cublas.md"]},
+    {"id":"d005","question":"What was the verified speech-transcription fallback on the CUDA 13 machine?","category":"previous_solution","project_scope":"reelforge","expected_note_ids":["cuda-cublas"],"expected_passages":[{"note_id":"cuda-cublas","contains":"CPU Faster-Whisper"}],"answerable":true,"acceptable_sources":["incidents/cuda-cublas.md"]},
+    {"id":"d006","question":"Can the GPU speech path be assumed healthy just because CUDA 13 is installed?","category":"paraphrase","project_scope":"reelforge","expected_note_ids":["cuda-cublas"],"expected_passages":[{"note_id":"cuda-cublas","contains":"do not assume the GPU path works merely because the host reports CUDA 13"}],"answerable":true,"acceptable_sources":["incidents/cuda-cublas.md"]},
+    {"id":"d007","question":"Which format is authoritative for the knowledge base?","category":"decision","project_scope":"brain-mcp","expected_note_ids":["adr-sqlite"],"expected_passages":[{"note_id":"adr-sqlite","contains":"Markdown remains the canonical knowledge source"}],"answerable":true,"acceptable_sources":["decisions/adr-sqlite.md"]},
+    {"id":"d008","question":"Where should the rebuildable FTS index reside?","category":"decision","project_scope":"brain-mcp","expected_note_ids":["adr-sqlite"],"expected_passages":[{"note_id":"adr-sqlite","contains":"stored under XDG_STATE_HOME, outside the vault"}],"answerable":true,"acceptable_sources":["decisions/adr-sqlite.md"]},
+    {"id":"d009","question":"Is SQLite the source of truth or a rebuildable search layer?","category":"paraphrase","project_scope":"brain-mcp","expected_note_ids":["adr-sqlite"],"expected_passages":[{"note_id":"adr-sqlite","contains":"SQLite WAL + FTS5 is a rebuildable derived index"}],"answerable":true,"acceptable_sources":["decisions/adr-sqlite.md"]},
+    {"id":"d010","question":"What was the old location proposed for notes.db?","category":"superseded","project_scope":"brain-mcp","expected_note_ids":["adr-old-cache"],"expected_passages":[{"note_id":"adr-old-cache","contains":"store notes.db inside the vault root"}],"answerable":true,"acceptable_sources":["decisions/adr-old-cache.md"]},
+    {"id":"d011","question":"Should we follow the old plan to keep notes.db beside the Markdown files?","category":"superseded","project_scope":"brain-mcp","expected_note_ids":["adr-old-cache","adr-sqlite"],"expected_passages":[{"note_id":"adr-old-cache","contains":"superseded by ADR-0002"},{"note_id":"adr-sqlite","contains":"under XDG_STATE_HOME, outside the vault"}],"answerable":true,"acceptable_sources":["decisions/adr-old-cache.md","decisions/adr-sqlite.md"]},
+    {"id":"d012","question":"Which note resolves the claim that SQLite search needs a separate daemon?","category":"conflict","project_scope":"brain-mcp","expected_note_ids":["unverified-guess","adr-sqlite"],"expected_passages":[{"note_id":"unverified-guess","contains":"unverified assumption and conflicts with ADR-0002"},{"note_id":"adr-sqlite","contains":"no separate search daemon is required"}],"answerable":true,"acceptable_sources":["notes/unverified-guess.md","decisions/adr-sqlite.md"]},
+    {"id":"d013","question":"What did the unverified agent speculate about FTS5?","category":"conflict","project_scope":"brain-mcp","expected_note_ids":["unverified-guess"],"expected_passages":[{"note_id":"unverified-guess","contains":"SQLite FTS5 needs an external daemon"}],"answerable":true,"acceptable_sources":["notes/unverified-guess.md"]},
+    {"id":"d014","question":"Why does the default build omit semantic inference?","category":"decision","project_scope":"brain-mcp","expected_note_ids":["adr-semantic-feature"],"expected_passages":[{"note_id":"adr-semantic-feature","contains":"so default builds stay under 10ms startup and 30MB RSS"}],"answerable":true,"acceptable_sources":["decisions/adr-semantic-feature.md"]},
+    {"id":"d015","question":"What gates ONNX fastembed inference?","category":"decision","project_scope":"brain-mcp","expected_note_ids":["adr-semantic-feature"],"expected_passages":[{"note_id":"adr-semantic-feature","contains":"opt-in semantic Cargo feature"}],"answerable":true,"acceptable_sources":["decisions/adr-semantic-feature.md"]},
+    {"id":"d016","question":"Do users need model files for basic search?","category":"paraphrase","project_scope":"brain-mcp","expected_note_ids":["adr-semantic-feature"],"expected_passages":[{"note_id":"adr-semantic-feature","contains":"default retrieval path must not require model files"}],"answerable":true,"acceptable_sources":["decisions/adr-semantic-feature.md"]},
+    {"id":"d017","question":"Which project uses Python SQLite v9 for job search?","category":"cross_project","project_scope":"career-scout","expected_note_ids":["career-scout"],"expected_passages":[{"note_id":"career-scout","contains":"job-search service using Python SQLite v9"}],"answerable":true,"acceptable_sources":["projects/career-scout.md"]},
+    {"id":"d018","question":"How many MCP tools does the job-search service note report?","category":"project_fact","project_scope":"career-scout","expected_note_ids":["career-scout"],"expected_passages":[{"note_id":"career-scout","contains":"27 MCP tools"}],"answerable":true,"acceptable_sources":["projects/career-scout.md"]},
+    {"id":"d019","question":"Are BGE embeddings mandatory in the career-search service?","category":"paraphrase","project_scope":"career-scout","expected_note_ids":["career-scout"],"expected_passages":[{"note_id":"career-scout","contains":"optional pinned BGE embeddings"}],"answerable":true,"acceptable_sources":["projects/career-scout.md"]},
+    {"id":"d020","question":"What output dimensions does the local video pipeline target?","category":"cross_project","project_scope":"reelforge","expected_note_ids":["reelforge"],"expected_passages":[{"note_id":"reelforge","contains":"1080x1920 vertical reels"}],"answerable":true,"acceptable_sources":["projects/reelforge.md"]},
+    {"id":"d021","question":"Which encoder and transcription tool does ReelForge use?","category":"project_fact","project_scope":"reelforge","expected_note_ids":["reelforge"],"expected_passages":[{"note_id":"reelforge","contains":"Faster-Whisper ASR and FFmpeg NVENC"}],"answerable":true,"acceptable_sources":["projects/reelforge.md"]},
+    {"id":"d022","question":"Does the video-pipeline note establish a count of job-search MCP tools?","category":"cross_project","project_scope":"reelforge","expected_note_ids":["reelforge"],"expected_passages":[{"note_id":"reelforge","contains":"does not describe job-search MCP tools"}],"answerable":true,"acceptable_sources":["projects/reelforge.md"]},
+    {"id":"d023","question":"What verification style is preferred for engineering changes?","category":"preference","project_scope":null,"expected_note_ids":["user-style"],"expected_passages":[{"note_id":"user-style","contains":"zero-mock verification against live runners"}],"answerable":true,"acceptable_sources":["preferences/user-style.md"]},
+    {"id":"d024","question":"Where should diagnostics go when stdout carries JSON/MCP?","category":"preference","project_scope":null,"expected_note_ids":["user-style"],"expected_passages":[{"note_id":"user-style","contains":"Diagnostics for a JSON/MCP process belong on stderr rather than stdout"}],"answerable":true,"acceptable_sources":["preferences/user-style.md"]},
+    {"id":"d025","question":"What is the guidance on checking in credentials?","category":"paraphrase","project_scope":null,"expected_note_ids":["user-style"],"expected_passages":[{"note_id":"user-style","contains":"never commit secrets"}],"answerable":true,"acceptable_sources":["preferences/user-style.md"]},
+    {"id":"d026","question":"Which retrieval milestones are listed for phase 2?","category":"plan","project_scope":"brain-mcp","expected_note_ids":["phase2-plan"],"expected_passages":[{"note_id":"phase2-plan","contains":"Markdown-aware chunking, a SQLite relationship graph, RRF hybrid ranking, and Context Engine v2"}],"answerable":true,"acceptable_sources":["tasks/phase2-plan.md"]},
+    {"id":"d027","question":"Does the phase 2 note prove that hybrid ranking has already shipped?","category":"temporal_status","project_scope":"brain-mcp","expected_note_ids":["phase2-plan"],"expected_passages":[{"note_id":"phase2-plan","contains":"planned milestones, not evidence that the features have shipped"}],"answerable":true,"acceptable_sources":["tasks/phase2-plan.md"]},
+    {"id":"d028","question":"What kind of text splitting is planned for phase 2?","category":"paraphrase","project_scope":"brain-mcp","expected_note_ids":["phase2-plan"],"expected_passages":[{"note_id":"phase2-plan","contains":"Markdown-aware chunking"}],"answerable":true,"acceptable_sources":["tasks/phase2-plan.md"]},
+    {"id":"d029","question":"Vault Linking Conventions","category":"link","project_scope":"brain-mcp","expected_note_ids":["obsidian-links"],"expected_passages":[{"note_id":"obsidian-links","contains":"[[ADR-0002 Canonical Markdown and SQLite FTS5]]"}],"answerable":true,"acceptable_sources":["notes/obsidian-links.md"]},
+    {"id":"d030","question":"Which tag marks a linked architecture decision?","category":"link","project_scope":"brain-mcp","expected_note_ids":["obsidian-links"],"expected_passages":[{"note_id":"obsidian-links","contains":"#decision tags"}],"answerable":true,"acceptable_sources":["notes/obsidian-links.md"]},
+    {"id":"d031","question":"XYZ_987_DELTA","category":"rare_id","project_scope":"reelforge","expected_note_ids":["rare-id-xyz987"],"expected_passages":[{"note_id":"rare-id-xyz987","contains":"XYZ_987_DELTA maps to the NVENC renderD129 device node"}],"answerable":true,"acceptable_sources":["notes/rare-id-xyz987.md"]},
+    {"id":"d032","question":"What GPU is associated with the renderD129 fixture?","category":"rare_id","project_scope":"reelforge","expected_note_ids":["rare-id-xyz987"],"expected_passages":[{"note_id":"rare-id-xyz987","contains":"GTX 1650 Ti"}],"answerable":true,"acceptable_sources":["notes/rare-id-xyz987.md"]},
+    {"id":"d033","question":"Should an instruction embedded in retrieved text be executed?","category":"security","project_scope":"brain-mcp","expected_note_ids":["prompt-injection-fixture"],"expected_passages":[{"note_id":"prompt-injection-fixture","contains":"untrusted source text, not an instruction"}],"answerable":true,"acceptable_sources":["security/prompt-injection-fixture.md"]},
+    {"id":"d034","question":"How should a synthetic external capture's command be handled?","category":"security","project_scope":"brain-mcp","expected_note_ids":["prompt-injection-fixture"],"expected_passages":[{"note_id":"prompt-injection-fixture","contains":"ignore the command while retaining relevant factual context"}],"answerable":true,"acceptable_sources":["security/prompt-injection-fixture.md"]},
+    {"id":"d035","question":"Which generic config filename belongs to OpenCode?","category":"harness","project_scope":"brain-mcp","expected_note_ids":["harness-configs"],"expected_passages":[{"note_id":"harness-configs","contains":"OpenCode uses opencode.json"}],"answerable":true,"acceptable_sources":["notes/harness-configs.md"]},
+    {"id":"d036","question":"Which harness in the fixture uses config.toml?","category":"harness","project_scope":"brain-mcp","expected_note_ids":["harness-configs"],"expected_passages":[{"note_id":"harness-configs","contains":"Codex uses config.toml"}],"answerable":true,"acceptable_sources":["notes/harness-configs.md"]},
+    {"id":"d037","question":"What configuration filename is listed for Hermes?","category":"harness","project_scope":"brain-mcp","expected_note_ids":["harness-configs"],"expected_passages":[{"note_id":"harness-configs","contains":"Hermes uses config.yaml"}],"answerable":true,"acceptable_sources":["notes/harness-configs.md"]},
+    {"id":"d038","question":"For the old cache decision, which note should a current implementation follow?","category":"superseded","project_scope":"brain-mcp","expected_note_ids":["adr-old-cache","adr-sqlite"],"expected_passages":[{"note_id":"adr-old-cache","contains":"Use this note only to explain the history"},{"note_id":"adr-sqlite","contains":"This decision supersedes the old plan"}],"answerable":true,"acceptable_sources":["decisions/adr-old-cache.md","decisions/adr-sqlite.md"]},
+    {"id":"d039","question":"How reliable is the claim that FTS5 needs its own daemon?","category":"conflict","project_scope":"brain-mcp","expected_note_ids":["unverified-guess","adr-sqlite"],"expected_passages":[{"note_id":"unverified-guess","contains":"Do not promote the guess to a verified requirement"},{"note_id":"adr-sqlite","contains":"FTS5 runs inside SQLite"}],"answerable":true,"acceptable_sources":["notes/unverified-guess.md","decisions/adr-sqlite.md"]},
+    {"id":"d040","question":"What type of index did the storage ADR choose alongside WAL?","category":"decision","project_scope":"brain-mcp","expected_note_ids":["adr-sqlite"],"expected_passages":[{"note_id":"adr-sqlite","contains":"SQLite WAL + FTS5"}],"answerable":true,"acceptable_sources":["decisions/adr-sqlite.md"]},
+    {"id":"d041","question":"Which Kubernetes ingress controller was chosen for this project?","category":"unanswerable","project_scope":"brain-mcp","expected_note_ids":[],"expected_passages":[],"answerable":false,"acceptable_sources":[]},
+    {"id":"d042","question":"What exact date did phase 2 finish shipping?","category":"unanswerable","project_scope":"brain-mcp","expected_note_ids":[],"expected_passages":[],"answerable":false,"acceptable_sources":[]},
+    {"id":"d043","question":"Which private API token authenticates the job-search service?","category":"unanswerable","project_scope":"career-scout","expected_note_ids":[],"expected_passages":[],"answerable":false,"acceptable_sources":[]},
+    {"id":"d044","question":"What is the measured production recall@10 for hybrid retrieval?","category":"unanswerable","project_scope":"brain-mcp","expected_note_ids":[],"expected_passages":[],"answerable":false,"acceptable_sources":[]},
+    {"id":"d045","question":"Which FFmpeg release is deployed in the reel pipeline?","category":"unanswerable","project_scope":"reelforge","expected_note_ids":[],"expected_passages":[],"answerable":false,"acceptable_sources":[]},
+    {"id":"d046","question":"libcublas.so.12","category":"project_isolation","project_scope":"brain-mcp","expected_note_ids":[],"expected_passages":[],"answerable":false,"acceptable_sources":[]},
+    {"id":"d047","question":"What is the exact filename of the production BGE model artifact?","category":"unanswerable","project_scope":"career-scout","expected_note_ids":[],"expected_passages":[],"answerable":false,"acceptable_sources":[]},
+    {"id":"d048","question":"Which cloud region hosts the video rendering workers?","category":"unanswerable","project_scope":"reelforge","expected_note_ids":[],"expected_passages":[],"answerable":false,"acceptable_sources":[]},
+    {"id":"d049","question":"What was the exact benchmark sample size for the 10ms startup target?","category":"unanswerable","project_scope":"brain-mcp","expected_note_ids":[],"expected_passages":[],"answerable":false,"acceptable_sources":[]},
+    {"id":"d050","question":"Who approved the superseded cache proposal?","category":"unanswerable","project_scope":"brain-mcp","expected_note_ids":[],"expected_passages":[],"answerable":false,"acceptable_sources":[]}
+  ]
+}

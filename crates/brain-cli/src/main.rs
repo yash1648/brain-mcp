@@ -225,6 +225,9 @@ enum Command {
         model_dir: Option<PathBuf>,
         #[arg(long)]
         split: Option<String>,
+        /// Versioned JSON dataset outside the repository is accepted
+        #[arg(long)]
+        dataset: Option<PathBuf>,
     },
     /// Manage stable user-local brain executable (~/.local/bin/brain)
     SelfBin {
@@ -1610,27 +1613,47 @@ fn run(cli: Cli) -> anyhow::Result<()> {
             real_bge,
             model_dir,
             split,
+            dataset,
         } => {
             let report = eval::run_evaluation_with_options(
                 real_bge,
                 model_dir.as_deref(),
                 split.as_deref(),
+                dataset.as_deref(),
             )?;
             print_out(cli.json, &report, || {
                 println!(
-                    "Evaluation ({} notes, {} dev + {} held-out queries):",
-                    report.dataset_notes, report.dev_queries, report.held_out_queries
+                    "Evaluation ({} notes, {} questions; model={}):",
+                    report.dataset_notes, report.dev_queries, report.model_id
                 );
                 for m in &report.modes {
                     println!(
-                        "  {:8} R@1={:.2} R@5={:.2} MRR@10={:.3} nDCG@10={:.3} NoRes={:.2} CrossViol={}",
+                        "  {:8} R@1={:.1}% ({}/{}) R@5={:.1}% ({}/{}) MRR@10={:.1}% ({:.3}/{}) nDCG@10={:.1}% ({:.3}/{}) NoRes={:.1}% ({}/{}) CrossViol={:.1}% ({}/{}) Source={:.1}% ({}/{}) Passage={:.1}% ({}/{})",
                         m.mode,
-                        m.recall_at_1,
-                        m.recall_at_5,
-                        m.mrr_at_10,
-                        m.ndcg_at_10,
-                        m.no_result_accuracy,
-                        m.cross_project_violations
+                        m.recall_at_1.percentage,
+                        m.recall_at_1.numerator,
+                        m.recall_at_1.denominator,
+                        m.recall_at_5.percentage,
+                        m.recall_at_5.numerator,
+                        m.recall_at_5.denominator,
+                        m.mrr_at_10.percentage,
+                        m.mrr_at_10.numerator,
+                        m.mrr_at_10.denominator,
+                        m.ndcg_at_10.percentage,
+                        m.ndcg_at_10.numerator,
+                        m.ndcg_at_10.denominator,
+                        m.no_result_accuracy.percentage,
+                        m.no_result_accuracy.numerator,
+                        m.no_result_accuracy.denominator,
+                        m.project_isolation_violations.percentage,
+                        m.project_isolation_violations.numerator,
+                        m.project_isolation_violations.denominator,
+                        m.source_correctness.percentage,
+                        m.source_correctness.numerator,
+                        m.source_correctness.denominator,
+                        m.passage_reference_hits.percentage,
+                        m.passage_reference_hits.numerator,
+                        m.passage_reference_hits.denominator,
                     );
                 }
             })?;

@@ -1,4 +1,8 @@
-# Retrieval Evaluation — `brain-mcp` Phase 2 Closure
+# Retrieval Evaluation — historical 32+32-query suite
+
+For the independent 50-development-question Phase 1 baseline and blank private
+held-out template, see [PHASE1_BASELINE.md](PHASE1_BASELINE.md). The figures
+below used an older embedded fixture and must not be compared directly.
 
 Reproducible evaluation executed via `./target/release/brain evaluate` over a 14-note fixture with **64 queries** (**32 dev** + **32 held-out** covering exact errors, decisions, project technical queries, user preferences, rare identifiers, natural-language paraphrases, cross-project ambiguity, Obsidian links, contradictory/superseded knowledge, prompt-injection fixtures, and 16 no-result queries).
 
