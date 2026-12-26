@@ -4,8 +4,8 @@ Starting commit: `39daf54`. No MCP tools were added, retrieval scoring was not t
 
 ## 1. Controlled Evaluation Framework
 
-- **Dataset**: [phase4b-ab-v1.json](file:///home/grim/Projects/brain-mcp-public/evaluation/phase4b-ab-v1.json) — 12 synthetic engineering scenarios covering interrupted-work resume, prior debugging fix, architectural decision, project constraint, paraphrased retrieval, superseded decision, explicit conflict, unanswerable query, cross-project isolation, cross-harness continuation, authorized checkpointing, and evidence-backed learning suggestions. Prompts contain **no** explicit reminders to query Brain MCP.
-- **Frozen manifest**: [phase4b-manifest.json](file:///home/grim/Projects/brain-mcp-public/evaluation/phase4b-manifest.json) freezes SHA-256 hashes of the dataset, `dev-v1.json`, [SKILL.md](file:///home/grim/Projects/brain-mcp-public/skills/brain-mcp/SKILL.md), and [phase4b_ab_eval.py](file:///home/grim/Projects/brain-mcp-public/scripts/phase4b_ab_eval.py).
+- **Dataset**: [phase4b-ab-v1.json](../evaluation/phase4b-ab-v1.json) — 12 synthetic engineering scenarios covering interrupted-work resume, prior debugging fix, architectural decision, project constraint, paraphrased retrieval, superseded decision, explicit conflict, unanswerable query, cross-project isolation, cross-harness continuation, authorized checkpointing, and evidence-backed learning suggestions. Prompts contain **no** explicit reminders to query Brain MCP.
+- **Frozen manifest**: [phase4b-manifest.json](../evaluation/phase4b-manifest.json) freezes SHA-256 hashes of the dataset, `dev-v1.json`, [SKILL.md](../skills/brain-mcp/SKILL.md), and [phase4b_ab_eval.py](../scripts/phase4b_ab_eval.py).
 - **Isolation & randomization**: Each trial uses fresh `TempDir`s for `HOME`, `XDG_STATE_HOME`, vault, state directory, and git repo, with randomized A/B execution order (`--seed 42`).
 
 ## 2. Completed Deterministic & Preflight Results
@@ -21,7 +21,7 @@ Starting commit: `39daf54`. No MCP tools were added, retrieval scoring was not t
 | **Hermes** | `v0.21.1` | `true` | `true` | `true` | `22` | `true` |
 | **Pi** | `1.12.0` | `true` | `true` | `true` | `22` | `true` |
 
-### Deterministic Fixture A/B Results ([phase4b-fixture-results.json](file:///home/grim/Projects/brain-mcp-public/evaluation/phase4b-fixture-results.json))
+### Deterministic Fixture A/B Results ([phase4b-fixture-results.json](../evaluation/phase4b-fixture-results.json))
 
 | Metric | Condition A (No Brain) | Condition B (With Brain) | Delta |
 |---|---:|---:|---|
@@ -31,7 +31,7 @@ Starting commit: `39daf54`. No MCP tools were added, retrieval scoring was not t
 | **Avg wall-clock time** | `< 20 ms` | `768.48 ms` (includes local BGE embedding) | `+~750 ms` |
 
 - `s01_resume_interrupted`, `s04_project_constraint`, and `s05_paraphrase` failed in the single-shot automated fixture because `brain_search` with the full natural-language prompt returned `0` hits without query reformulation. No retrieval tuning was performed.
-- Continuity, read-only rejection, bound-session fencing, cross-project handover rejection, checkpoint deduplication, and untrusted learning deduplication are additionally verified end-to-end in [phase4b_eval_e2e.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-cli/tests/phase4b_eval_e2e.rs).
+- Continuity, read-only rejection, bound-session fencing, cross-project handover rejection, checkpoint deduplication, and untrusted learning deduplication are additionally verified end-to-end in [phase4b_eval_e2e.rs](../crates/brain-cli/tests/phase4b_eval_e2e.rs).
 
 ## 3. Pending Native Model-Driven A/B Trials (Requires Explicit Authorization)
 

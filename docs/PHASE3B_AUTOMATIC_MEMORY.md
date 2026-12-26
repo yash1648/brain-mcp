@@ -18,7 +18,7 @@ Starting commit: `dde66c9`. All tests and evaluations ran against isolated tempo
 - **Automatic (hook-driven)**: On Claude Code and Codex, `SessionStart` executes a non-blocking, recursion-guarded (`BRAIN_HOOK_ACTIVE=1`) read-only command:
   `if [ -z "${BRAIN_HOOK_ACTIVE:-}" ] && [ -x '<brain>' ] && [ -d '<vault>' ]; then BRAIN_HOOK_ACTIVE=1 '<brain>' --vault '<vault>' --read-only context --startup 2>/dev/null || true; fi`
   This injects compact startup context (project overview, active `ops/tasks`, latest checkpoint, key decisions/constraints, and level-1 skill summary) without loading the semantic ONNX model, and exits `0` if the binary or vault is missing.
-- **Skill-driven**: [SKILL.md](file:///home/grim/Projects/brain-mcp-public/skills/brain-mcp/SKILL.md) and the managed `BEGIN BRAIN LIFECYCLE` block in [adapters.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-cli/src/adapters.rs) guide assistants to:
+- **Skill-driven**: [SKILL.md](../skills/brain-mcp/SKILL.md) and the managed `BEGIN BRAIN LIFECYCLE` block in [adapters.rs](../crates/brain-cli/src/adapters.rs) guide assistants to:
   - Call `brain_context` (with `objective`/`profile`) or `brain_search` before substantial implementation, debugging, architecture decisions, or task continuation, and apply retrieved knowledge directly.
   - Skip retrieval on trivial messages or when adequate context is already present.
   - Prepare checkpoints via `brain_checkpoint` before compaction or at progress boundaries when `operational-write` is available.
@@ -32,19 +32,19 @@ Starting commit: `dde66c9`. All tests and evaluations ran against isolated tempo
 - **Authorized write (`operational-write` / `candidate-memory-write`)**:
   - `brain_session_start` issues a server-bound `session_id` and `session_token` (`sbt_...`, stored only as BLAKE3 `binding_token_hash`).
   - `brain_checkpoint` and `brain_learn` accept optional `harness` and automatically populate it from the verified bound session (`sess.harness`), rejecting any mismatched `harness`, forged `session_token`, or cross-project `cwd`/`project_id`.
-  - `BrainStore::save_checkpoint` in [store.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-storage/src/store.rs) deduplicates unchanged checkpoint payloads idempotently without bumping `revision`.
+  - `BrainStore::save_checkpoint` in [store.rs](../crates/brain-storage/src/store.rs) deduplicates unchanged checkpoint payloads idempotently without bumping `revision`.
 
 ## 4. Startup Context Sizes and Overhead
 
-- Bare `brain_context` (omitted `objective`, `query`, `profile`, `budget`, `max_tokens`) now defaults to compact startup (`<= 700` estimated tokens, `<= 2800` chars) in [mcp.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-cli/src/mcp.rs).
+- Bare `brain_context` (omitted `objective`, `query`, `profile`, `budget`, `max_tokens`) now defaults to compact startup (`<= 700` estimated tokens, `<= 2800` chars) in [mcp.rs](../crates/brain-cli/src/mcp.rs).
 - Measured on an initialized isolated vault (`./target/debug/brain --read-only --json context --startup`): **72 estimated tokens, 287 chars, 61.54 ms** (no semantic model loaded).
-- `build_context_for_project` in [context_loader.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-cli/src/context_loader.rs) now includes active `ops/tasks` (`Claimed | InProgress | HandoffPending | Ready`) at priority 2, and `build_context_for_project_v2` avoids polluting objective-driven FTS5 `AND` queries with `project.name` when `objective` is already provided.
-- `is_writable` in [adapters.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-cli/src/adapters.rs) now walks up to the deepest existing ancestor so fresh `$HOME/.config/opencode/` paths are handled cleanly.
+- `build_context_for_project` in [context_loader.rs](../crates/brain-cli/src/context_loader.rs) now includes active `ops/tasks` (`Claimed | InProgress | HandoffPending | Ready`) at priority 2, and `build_context_for_project_v2` avoids polluting objective-driven FTS5 `AND` queries with `project.name` when `objective` is already provided.
+- `is_writable` in [adapters.rs](../crates/brain-cli/src/adapters.rs) now walks up to the deepest existing ancestor so fresh `$HOME/.config/opencode/` paths are handled cleanly.
 
 ## 5. Verification Results (Native vs. Fixture)
 
 - **Native version checks (read-only)**: Confirmed installed binaries `agy 1.6.4`, `claude 2.1.358`, `codex-cli 0.180.0`, `opencode v2.6.7`, `hermes v0.21.1`, `pi 1.12.0`. Paid inference and live harness sessions were not invoked.
-- **Isolated fixture & E2E verification** ([phase3b_lifecycle_e2e.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-cli/tests/phase3b_lifecycle_e2e.rs)):
+- **Isolated fixture & E2E verification** ([phase3b_lifecycle_e2e.rs](../crates/brain-cli/tests/phase3b_lifecycle_e2e.rs)):
   - Independent `brain harness install` + `brain harness test` passed for all 6 harnesses (`config_valid`, `registration_present`, `mcp_initialized`, `brain_health_ok`).
   - Preserved pre-existing user instructions (`CLAUDE.md`, `AGENTS.md`) and pre-existing `SessionStart` hooks without duplicating managed blocks across repeated installs.
   - Verified `SessionStart` hook execution, `BRAIN_HOOK_ACTIVE=1` recursion guard, and non-blocking exit `0` when binary/vault is missing.

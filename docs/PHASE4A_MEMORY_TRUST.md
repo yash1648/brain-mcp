@@ -4,16 +4,16 @@ Starting commit: `79d9579`. All 31 MCP tools and five profiles (`full: 31`, `cor
 
 ## 1. Trust Metadata Model
 
-Reuses `MemoryRecord` ([model.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-core/src/model.rs)), `ParsedNote` ([markdown.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-core/src/markdown.rs)), and `LearningCandidate` / `EvidenceItem` ([learning.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-core/src/learning.rs)) without altering SQLite table schemas:
+Reuses `MemoryRecord` ([model.rs](../crates/brain-core/src/model.rs)), `ParsedNote` ([markdown.rs](../crates/brain-core/src/markdown.rs)), and `LearningCandidate` / `EvidenceItem` ([learning.rs](../crates/brain-core/src/learning.rs)) without altering SQLite table schemas:
 
 - **Verification & confidence**: `verification_status` (`verified | observed | assumption | unverified`), `confidence` (`high | medium | low`), `provenance` (`User | Agent(name) | Imported | System`), `revision`, `created_at`, `updated_at`, and `last_verified_at: Option<DateTime<Utc>>` (`None` when unrecorded; never invented).
 - **Obsidian & YAML compatibility**: Unknown YAML frontmatter keys (`extra_frontmatter`) and Obsidian wikilinks/inline tags are preserved across `parse_note` → `render_note` → `update`.
-- **Graph relationships**: Added `RelationType::ConflictsWith` (`conflicts_with`) alongside `Supersedes` (`supersedes`) in [graph.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-core/src/graph.rs).
-- **Search hit trust enrichment**: `SearchHit` ([search.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-storage/src/search.rs)) exposes `superseded_by: Option<String>`, `conflicts_with: Vec<String>`, and `freshness: Option<String>` while preserving `last_verified_at: None` when absent from the SQLite index.
+- **Graph relationships**: Added `RelationType::ConflictsWith` (`conflicts_with`) alongside `Supersedes` (`supersedes`) in [graph.rs](../crates/brain-core/src/graph.rs).
+- **Search hit trust enrichment**: `SearchHit` ([search.rs](../crates/brain-storage/src/search.rs)) exposes `superseded_by: Option<String>`, `conflicts_with: Vec<String>`, and `freshness: Option<String>` while preserving `last_verified_at: None` when absent from the SQLite index.
 
 ## 2. Explicit Conflict and Supersession Behavior
 
-Implemented in [trust.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-storage/src/trust.rs) (`audit_vault_trust`) and [search.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-storage/src/search.rs) (`enrich_hit_trust`):
+Implemented in [trust.rs](../crates/brain-storage/src/trust.rs) (`audit_vault_trust`) and [search.rs](../crates/brain-storage/src/search.rs) (`enrich_hit_trust`):
 
 - **Explicit supersession**: Tracks `supersedes` frontmatter and `supersedes` relationship edges. Historical superseded records remain recallable and searchable, with `superseded_by` pointing to the authorized replacement.
 - **Explicit conflicts**: Detects `conflicts_with` relationship edges and incompatible `fact_value` values for the same active `fact_key` in `extra_frontmatter` (never inferred from unrestricted natural-language similarity).
@@ -22,7 +22,7 @@ Implemented in [trust.rs](file:///home/grim/Projects/brain-mcp-public/crates/bra
 
 ## 3. Freshness Policy
 
-`evaluate_note_freshness` in [trust.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-storage/src/trust.rs) classifies notes into `verified`, `unverified`, `due_for_review`, `superseded`, or `conflicting`:
+`evaluate_note_freshness` in [trust.rs](../crates/brain-storage/src/trust.rs) classifies notes into `verified`, `unverified`, `due_for_review`, `superseded`, or `conflicting`:
 
 - Old information is never assumed incorrect or automatically deleted/rewritten.
 - `MemoryType::Decision` and `MemoryType::Episodic` remain `verified` regardless of age unless an explicit `review_after_days` frontmatter policy is exceeded.
@@ -30,7 +30,7 @@ Implemented in [trust.rs](file:///home/grim/Projects/brain-mcp-public/crates/bra
 
 ## 4. Evidence Verification Guarantees
 
-`check_note_evidence` in [trust.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-storage/src/trust.rs) verifies `sources` and `extra_frontmatter.evidence` read-only:
+`check_note_evidence` in [trust.rs](../crates/brain-storage/src/trust.rs) verifies `sources` and `extra_frontmatter.evidence` read-only:
 
 - **Path safety**: File references are validated with `validate_rel_path` (rejecting traversal/absolute paths) and checked against `repo_root` / `vault_root`, reporting `Verified` (matching BLAKE3 `content_hash`), `Present`, `Changed`, or `Missing`.
 - **Git commits**: `commit:<sha>` / `git_commit` entries are checked via `git -C <repo_root> cat-file -e <sha>^{commit}`, reporting `Verified` or `UnavailableCommit`.
@@ -38,14 +38,14 @@ Implemented in [trust.rs](file:///home/grim/Projects/brain-mcp-public/crates/bra
 
 ## 5. Review Workflow
 
-`build_compact_review` in [trust.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-storage/src/trust.rs) powers `brain_memory_review` and `brain_memory_conflicts` in [mcp.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-cli/src/mcp.rs) without adding MCP tools:
+`build_compact_review` in [trust.rs](../crates/brain-storage/src/trust.rs) powers `brain_memory_review` and `brain_memory_conflicts` in [mcp.rs](../crates/brain-cli/src/mcp.rs) without adding MCP tools:
 
 - Prioritizes: (1) pending learning candidates (`Approved` → `Verified` → `Conflict` → `PendingVerification`/`Captured`), (2) explicit note/structured-fact conflicts and trust anomalies, (3) missing/changed evidence on decisions/verified notes, (4) superseded decisions, and (5) notes due for review.
 - Returns concise summaries, `source_refs`, and exact `recommended_action` CLI commands; never auto-approves or auto-promotes candidates.
 
 ## 6. Context Behavior
 
-In [context_loader.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-cli/src/context_loader.rs):
+In [context_loader.rs](../crates/brain-cli/src/context_loader.rs):
 
 - Superseded hits are deprioritized (priority 6 vs. 4 for current verified decisions) and prefixed `[SUPERSEDED by <path>]`, while remaining available when explicitly requested.
 - Conflicting hits are prefixed `[CONFLICT with <paths>]`; due-for-review hits are prefixed `[DUE FOR REVIEW]`.
@@ -56,7 +56,7 @@ In [context_loader.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-
 
 ## 7. Regression & Evaluation Results
 
-- **Phase 4A trust tests** ([phase4a_memory_trust.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-storage/tests/phase4a_memory_trust.rs)): verified supersession, explicit + structured conflicts, cycles, missing refs, cross-project isolation, missing verification dates, 400-day-old valid decisions, changed/missing evidence, review ordering, untrusted candidate stripping, and Markdown round-trip compatibility.
+- **Phase 4A trust tests** ([phase4a_memory_trust.rs](../crates/brain-storage/tests/phase4a_memory_trust.rs)): verified supersession, explicit + structured conflicts, cycles, missing refs, cross-project isolation, missing verification dates, 400-day-old valid decisions, changed/missing evidence, review ordering, untrusted candidate stripping, and Markdown round-trip compatibility.
 - **Full workspace tests**: `cargo test --workspace` (**79 passed, 23 suites**) and `cargo test --workspace --all-features` (**79 passed, 23 suites**), including all Phase 3A crash/concurrency/backup/scope and Phase 3B 6-harness lifecycle tests.
 - **Frozen `evaluation/dev-v1.json` (`--real-bge`, `bge-small-en-v1.5-int8`)**:
   - `exact`: `R@1=4/40 (10.0%)`, `R@5=4/40 (10.0%)`, `NoRes=10/10`, `Src=4/40`, `Pass=3/40`, `Viol=0/4`

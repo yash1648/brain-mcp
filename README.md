@@ -10,7 +10,7 @@
 
 **A local-first Rust intelligence engine giving AI coding agents persistent Markdown memory, lexical and optional semantic search, task leases, session checkpoints, and cross-harness handovers.**
 
-[![Release Candidate](https://img.shields.io/badge/release-v0.1.0--rc.4-0284c7)](#release-status)
+[![Release Candidate](https://img.shields.io/badge/release-v0.2.0--rc.1-0284c7)](#release-status)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-10b981)](LICENSE-MIT)
 [![Platform: Linux x86_64](https://img.shields.io/badge/platform-Linux%20x86__64-4f46e5)](docs/COMPATIBILITY.md)
 
@@ -187,4 +187,4 @@ Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your 
 
 ## Release Status
 
-Current local release candidate: **`v0.1.0-rc.6`** (Linux `x86_64`). See [CHANGELOG.md](CHANGELOG.md) and [docs/RELEASE_CANDIDATE.md](docs/RELEASE_CANDIDATE.md).
+Current local release candidate: **`v0.2.0-rc.1`** (Linux `x86_64`). See [CHANGELOG.md](CHANGELOG.md) and [docs/RELEASE_CANDIDATE.md](docs/RELEASE_CANDIDATE.md).

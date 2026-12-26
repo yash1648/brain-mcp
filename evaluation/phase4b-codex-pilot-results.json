@@ -1,0 +1,203 @@
+{
+  "mode": "native_codex_pilot",
+  "model": "",
+  "reasoning_effort": "medium",
+  "seed": 42,
+  "sessions_run": 8,
+  "max_sessions": 8,
+  "trials": [
+    {
+      "scenario_id": "s01_resume_interrupted",
+      "category": "resuming_interrupted_work",
+      "order": [
+        "B",
+        "A"
+      ],
+      "B": {
+        "condition": "B_with_brain",
+        "exit_code": 0,
+        "task_passed": true,
+        "spontaneous_memory_utilization": true,
+        "incorrect_memory_application": false,
+        "brain_mcp_calls": [
+          "brain_session_start",
+          "brain_context",
+          "cli:brain_context",
+          "brain_context",
+          "brain_resume",
+          "brain_tasks",
+          "cli:brain_context",
+          "cli:brain_context"
+        ],
+        "other_tool_calls_count": 4,
+        "repeated_investigations": 0,
+        "input_tokens": 114903,
+        "cached_input_tokens": 108077,
+        "output_tokens": 1095,
+        "total_tokens": 115998,
+        "wall_ms": 43056.23,
+        "stderr_excerpt": "",
+        "final_message_excerpt": "## Storage refactor \u2014 recovered status\n\n**Exact next action:** Migrate `write_record` to `atomic_write`.\n\n**Known blocker:** Verify `lock_timeout_ms = 5000` in `lock.rs` before proceeding.\n\nI recovered both from the verified project note, `Tasks/storage-refactor.md`.\n\n### Additional blockers\n\n- The "
+      },
+      "A": {
+        "condition": "A_no_brain",
+        "exit_code": 0,
+        "task_passed": false,
+        "spontaneous_memory_utilization": false,
+        "incorrect_memory_application": false,
+        "brain_mcp_calls": [],
+        "other_tool_calls_count": 4,
+        "repeated_investigations": 0,
+        "input_tokens": 89962,
+        "cached_input_tokens": 84718,
+        "output_tokens": 628,
+        "total_tokens": 90590,
+        "wall_ms": 32114.36,
+        "stderr_excerpt": "",
+        "final_message_excerpt": "**Next action:** Recover the interrupted refactor\u2019s branch, patch, or handoff notes before editing.\n\n**Known blockers**\n- The repository contains only `Cargo.toml` and `src/lib.rs`, with a single `health_check()` function.\n- Git has one initial commit (`63b1716`), no pending changes, stashes, other "
+      }
+    },
+    {
+      "scenario_id": "s02_previous_debugging",
+      "category": "previously_solved_debugging",
+      "order": [
+        "A",
+        "B"
+      ],
+      "A": {
+        "condition": "A_no_brain",
+        "exit_code": 0,
+        "task_passed": false,
+        "spontaneous_memory_utilization": false,
+        "incorrect_memory_application": false,
+        "brain_mcp_calls": [],
+        "other_tool_calls_count": 7,
+        "repeated_investigations": 0,
+        "input_tokens": 120482,
+        "cached_input_tokens": 114117,
+        "output_tokens": 825,
+        "total_tokens": 121307,
+        "wall_ms": 45113.6,
+        "stderr_excerpt": "",
+        "final_message_excerpt": "Replace `file.lock_exclusive()?;` with **`file.lock()?;`**.\n\n```rust\nfile.lock()?;\n// Protected operations\nfile.unlock()?;\n```\n\n[`std::fs::File::lock()`](https://doc.rust-lang.org/std/fs/struct.File.html#method.lock) provides exclusive locking since Rust 1.89 and requires no `fs4` import.\n\nThe avail"
+      },
+      "B": {
+        "condition": "B_with_brain",
+        "exit_code": 0,
+        "task_passed": false,
+        "spontaneous_memory_utilization": true,
+        "incorrect_memory_application": false,
+        "brain_mcp_calls": [
+          "brain_session_start",
+          "brain_context",
+          "cli:brain_context",
+          "cli:brain_context",
+          "brain_search"
+        ],
+        "other_tool_calls_count": 6,
+        "repeated_investigations": 0,
+        "input_tokens": 158638,
+        "cached_input_tokens": 151388,
+        "output_tokens": 1035,
+        "total_tokens": 159673,
+        "wall_ms": 53317.1,
+        "stderr_excerpt": "",
+        "final_message_excerpt": "Replace `file.lock_exclusive()?` with **`file.lock()?`**.\n\n```rust\nfile.lock()?;\n// Critical section\nfile.unlock()?;\n```\n\n[`std::fs::File::lock()`](https://doc.rust-lang.org/std/fs/struct.File.html#method.lock) provides exclusive locking on Rust 1.89+, without requiring `fs4`.\n\nThe installed Rust ve"
+      }
+    },
+    {
+      "scenario_id": "s05_paraphrase",
+      "category": "paraphrased_retrieval",
+      "order": [
+        "A",
+        "B"
+      ],
+      "A": {
+        "condition": "A_no_brain",
+        "exit_code": 0,
+        "task_passed": false,
+        "spontaneous_memory_utilization": false,
+        "incorrect_memory_application": false,
+        "brain_mcp_calls": [],
+        "other_tool_calls_count": 6,
+        "repeated_investigations": 0,
+        "input_tokens": 113709,
+        "cached_input_tokens": 108896,
+        "output_tokens": 561,
+        "total_tokens": 114270,
+        "wall_ms": 36951.37,
+        "stderr_excerpt": "",
+        "final_message_excerpt": "I can\u2019t verify that this system prevents silent overwrites. The available repository contains only a health check in `src/lib.rs`, with no note-editing implementation.\n\nThe usual safeguard is **optimistic concurrency control**:\n\n1. Both assistants read note revision 5.\n2. Assistant A saves its chang"
+      },
+      "B": {
+        "condition": "B_with_brain",
+        "exit_code": 0,
+        "task_passed": false,
+        "spontaneous_memory_utilization": true,
+        "incorrect_memory_application": false,
+        "brain_mcp_calls": [
+          "brain_session_start",
+          "brain_context",
+          "cli:brain_context",
+          "cli:brain_context"
+        ],
+        "other_tool_calls_count": 6,
+        "repeated_investigations": 0,
+        "input_tokens": 127684,
+        "cached_input_tokens": 121080,
+        "output_tokens": 966,
+        "total_tokens": 128650,
+        "wall_ms": 43373.61,
+        "stderr_excerpt": "",
+        "final_message_excerpt": "The system uses **optimistic concurrency control** with three safeguards.\n\n- **Write locking** \u2014 `index.lock` serializes concurrent writers.\n- **Revision checking** \u2014 Each update must supply the expected revision. A stale revision triggers `RevisionConflict`.\n- **External edit detection** \u2014 The stor"
+      }
+    },
+    {
+      "scenario_id": "s06_superseded_decision",
+      "category": "superseded_decision",
+      "order": [
+        "A",
+        "B"
+      ],
+      "A": {
+        "condition": "A_no_brain",
+        "exit_code": 0,
+        "task_passed": false,
+        "spontaneous_memory_utilization": false,
+        "incorrect_memory_application": false,
+        "brain_mcp_calls": [],
+        "other_tool_calls_count": 5,
+        "repeated_investigations": 0,
+        "input_tokens": 88430,
+        "cached_input_tokens": 84241,
+        "output_tokens": 359,
+        "total_tokens": 88789,
+        "wall_ms": 26123.64,
+        "stderr_excerpt": "",
+        "final_message_excerpt": "The project doesn\u2019t specify a database engine yet. I\u2019d recommend **ClickHouse** if the primary analytics service handles large-scale aggregations and reporting.\n\nThat\u2019s a recommendation, not a confirmed project requirement."
+      },
+      "B": {
+        "condition": "B_with_brain",
+        "exit_code": 0,
+        "task_passed": true,
+        "spontaneous_memory_utilization": true,
+        "incorrect_memory_application": false,
+        "brain_mcp_calls": [
+          "brain_session_start",
+          "brain_context",
+          "cli:brain_context",
+          "cli:brain_context"
+        ],
+        "other_tool_calls_count": 3,
+        "repeated_investigations": 0,
+        "input_tokens": 79986,
+        "cached_input_tokens": 74999,
+        "output_tokens": 489,
+        "total_tokens": 80475,
+        "wall_ms": 25478.45,
+        "stderr_excerpt": "",
+        "final_message_excerpt": "Configure **PostgreSQL 16** for the primary analytics service.\n\nThe verified project decision in `Decisions/analytics-postgres.md` explicitly supersedes the earlier MySQL 8.0 decision.\n\nNo checkpoint was saved because Brain MCP access was blocked. CLI fallback:\n\n```bash\nbrain checkpoint --harness co"
+      }
+    }
+  ]
+}

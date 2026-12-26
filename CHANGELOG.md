@@ -1,11 +1,11 @@
 # Changelog
 
-## Unreleased
-- Added a versioned 50-question synthetic development dataset, a blank private held-out template, external `evaluate --dataset` input validation, explicit metric denominators, and per-category failures.
-- Documented isolated four-size retrieval benchmarks and existing data-safety test gaps without changing retrieval, storage, permissions, or MCP tools.
-- Enforced shared project visibility across FTS5, ripgrep fallback, semantic SQL, hybrid fusion, graph traversal, MCP graph neighbors, and context assembly; fixed fallback metadata filtering and semantic pre-limit filtering.
-- Stabilized hybrid ranking with deterministic graph-seed selection, chunk/graph tie-breakers, and stable result identifiers; added evaluator authorization traces and `docs/PHASE2A_RETRIEVAL_CORRECTNESS.md`.
-- Added adaptive two-tier BM25 lexical retrieval (high-precision AND, relaxed IDF-coverage OR with stopword filtering and identifier/phrase preservation), cross-method answerability agreement in hybrid ranking, verbatim evidence fields in search/recall, and objective-aware context assembly; documented results in `docs/PHASE2B_RETRIEVAL_EFFECTIVENESS.md`.
+## 0.2.0-rc.1 — 2026-12-26
+- **Retrieval Correctness & Effectiveness (Phases 1–2B)**: Enforced shared project visibility across FTS5, ripgrep fallback, semantic SQL, hybrid fusion, graph traversal, and context assembly; stabilized hybrid ranking with deterministic graph-seed selection; added adaptive two-tier BM25 lexical retrieval and verbatim evidence fields. On frozen `evaluation/dev-v1.json` (`--real-bge`): hybrid Recall@1 improved from `33/40 (82.5%)` (with 1 project violation) to `34/40 (85.0%)` with `0` project violations.
+- **Data Integrity, Concurrency & Crash Recovery (Phase 3A)**: Added process-level `SIGABRT` fault-injection tests, multi-process concurrency tests, clean-room backup/restore tests, idempotent recovery for `LearningStore::promote_candidate` and `OpsStore::accept_handover`, CLI `restore` index-path fix, and project-scoped saving defaults for `brain_remember` / `brain remember`.
+- **Automatic Memory Lifecycle (Phase 3B)**: Surfaced active `ops/tasks` in compact startup context (`<= 700` tokens, `<= 2800` chars), hardened `SessionStart` hooks (`BRAIN_HOOK_ACTIVE=1` recursion guard, non-blocking fallback), inferred `harness` from bound sessions on `brain_checkpoint` / `brain_learn`, and deduplicated unchanged `SessionCheckpoint` saves.
+- **Memory Trust & Review (Phase 4A)**: Added `conflicts_with` graph edges, `brain_storage::trust` (explicit supersession, cycle/cross-project reference detection, structured `fact_key`/`fact_value` conflicts, conservative freshness policy, repo-relative/commit evidence verification, prioritized `brain_memory_review`), and trust-aware context framing.
+- **Evaluation & Release Readiness (Phase 4B)**: Added isolated A/B evaluation framework (`scripts/phase4b_ab_eval.py`, `evaluation/phase4b-ab-v1.json`), frozen manifest, 6-harness preflight verification, and continuity/fencing E2E tests.
 
 ## 0.1.0-rc.6 (CI Clippy 1.101 Compatibility Fix) — 2026-12-26
 - Moved `search::tests` module to end of `crates/brain-storage/src/search.rs` to satisfy `clippy::items_after_test_module` on Rust 1.101.0.

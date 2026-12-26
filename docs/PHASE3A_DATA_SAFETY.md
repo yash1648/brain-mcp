@@ -28,7 +28,7 @@ Starting commit: `0151531`. All tests run against isolated temporary vaults and 
 
 ## 2. Interrupted-Write Fault Injection Results
 
-Tests in [phase3a_fault_injection.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-storage/tests/phase3a_fault_injection.rs) spawn real child processes and terminate them with `std::process::abort()` (`SIGABRT`, bypassing Rust `Drop` handlers) via debug-only `maybe_fault` hooks (`#[cfg(debug_assertions)]`, compiled out of release builds):
+Tests in [phase3a_fault_injection.rs](../crates/brain-storage/tests/phase3a_fault_injection.rs) spawn real child processes and terminate them with `std::process::abort()` (`SIGABRT`, bypassing Rust `Drop` handlers) via debug-only `maybe_fault` hooks (`#[cfg(debug_assertions)]`, compiled out of release builds):
 
 - **Before temp-file creation (`atomic_write_before_tmp`)**: Target note remains at revision 1; zero orphaned `.tmp*` files.
 - **During temp-file write (`atomic_write_during_tmp`)**: Target note remains at revision 1 with zero partial Markdown; orphaned `.tmp*` file is ignored by `recall` and `index`.
@@ -40,7 +40,7 @@ Tests in [phase3a_fault_injection.rs](file:///home/grim/Projects/brain-mcp-publi
 
 ## 3. Concurrent-Process Test Results
 
-Tests in [phase3a_concurrency.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-storage/tests/phase3a_concurrency.rs) spawn 4–6 independent OS processes synchronized on a barrier against the same isolated vault and state directory:
+Tests in [phase3a_concurrency.rs](../crates/brain-storage/tests/phase3a_concurrency.rs) spawn 4–6 independent OS processes synchronized on a barrier against the same isolated vault and state directory:
 
 - **Concurrent creation of 6 distinct memories**: 6/6 succeed; all 6 notes readable and indexed.
 - **Concurrent updates to same revision (6 processes, `expected_revision = 1`)**: Exactly 1/6 succeeds (revision 2); 5/6 fail with `RevisionConflict`; zero silent overwrites.
@@ -53,7 +53,7 @@ Tests in [phase3a_concurrency.rs](file:///home/grim/Projects/brain-mcp-public/cr
 
 ## 4. Backup and Disaster Recovery Results
 
-Tests in [phase3a_backup_dr.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-storage/tests/phase3a_backup_dr.rs) and [phase3a_project_scope_e2e.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-cli/tests/phase3a_project_scope_e2e.rs):
+Tests in [phase3a_backup_dr.rs](../crates/brain-storage/tests/phase3a_backup_dr.rs) and [phase3a_project_scope_e2e.rs](../crates/brain-cli/tests/phase3a_project_scope_e2e.rs):
 
 - Full backup (`create_full_backup` + `verify_backup`) captures vault Markdown and `ops/`, `checkpoints/`, `learning/`, `skill_sync_manifests/`, `skills_state/`, while excluding `harness-backups/`, `bin-backup/`, and plaintext session/handover tokens.
 - Clean-room restore into a fresh vault and state directory preserves Markdown BLAKE3 hashes, task ownership/generation, bound session verification, v1/v2 checkpoints, handover state, learning candidates/audit/feedback, and skill approvals (verified after `skills().discover(...)`), and rebuilds `index.sqlite` cleanly.
@@ -62,21 +62,21 @@ Tests in [phase3a_backup_dr.rs](file:///home/grim/Projects/brain-mcp-public/crat
 
 ## 5. Project-Scope Saving Defaults
 
-In [mcp.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-cli/src/mcp.rs) (`brain_remember`) and [main.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-cli/src/main.rs) (`Command::Remember`):
+In [mcp.rs](../crates/brain-cli/src/mcp.rs) (`brain_remember`) and [main.rs](../crates/brain-cli/src/main.rs) (`Command::Remember`):
 
 - When `scope` is omitted and the workspace resolves unambiguously (`ensure_workspace_ready`), new memories default to `Scope::Project` with `project_id` set to the verified workspace project ID (works under `trusted-memory-write` without requiring `administration`).
 - Explicit `scope: "global"` still requires `Administration` capability and rejects conflicting `project_id`.
 - Invalid `scope` strings and `Scope::Legacy` are rejected.
 - Ambiguous workspaces (`/`, `HOME`, ancestors of `HOME`, non-git directories under `HOME`) and cross-project `project_id`/`cwd`/session bindings are rejected.
 - In CLI `Administration` mode, explicit `--project` selection is preserved for administrative/evaluation workflows.
-- Verified in [phase3a_project_scope_e2e.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-cli/tests/phase3a_project_scope_e2e.rs).
+- Verified in [phase3a_project_scope_e2e.rs](../crates/brain-cli/tests/phase3a_project_scope_e2e.rs).
 
 ## 6. Confirmed Defects and Minimal Fixes
 
-1. **`LearningStore::promote_candidate` lock gap & crash-recovery failure** ([learning.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-storage/src/learning.rs), [store.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-storage/src/store.rs)): Dropped `FileLock` before `store.remember`, allowing concurrent promotions to race, and failed on retry after a crash between `remember` and candidate status update. Fixed by extracting `BrainStore::remember_unlocked`, holding a single `FileLock` across the entire promotion, and adding idempotent candidate-marker detection on retry.
-2. **Multi-record handover crash stranding** ([ops.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-storage/src/ops.rs)): `create_handover` transitioned the task to `HandoffPending` before writing the handover file, and `accept_handover` could not recover if interrupted between writing the task and marking the handover `Accepted`. Fixed by writing the handover before transitioning the task in `create_handover`, and supporting idempotent recovery in `accept_handover`.
-3. **CLI `restore` index path bug** ([main.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-cli/src/main.rs)): `Command::Restore` passed `store.state_paths.base_dir` as `state_dir_override` to `BrainStore::open`, nesting `vaults/<key>/vaults/<key>/index.sqlite` instead of indexing in `<state_dir>/vaults/<key>/index.sqlite`. Fixed to pass `cli.state_dir.as_deref()`.
-4. **`brain_remember` / `brain remember` global default** ([mcp.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-cli/src/mcp.rs), [main.rs](file:///home/grim/Projects/brain-mcp-public/crates/brain-cli/src/main.rs)): Defaulted omitted `scope` to `Scope::Global`. Fixed to default to `Scope::Project` bound to the verified workspace project.
+1. **`LearningStore::promote_candidate` lock gap & crash-recovery failure** ([learning.rs](../crates/brain-storage/src/learning.rs), [store.rs](../crates/brain-storage/src/store.rs)): Dropped `FileLock` before `store.remember`, allowing concurrent promotions to race, and failed on retry after a crash between `remember` and candidate status update. Fixed by extracting `BrainStore::remember_unlocked`, holding a single `FileLock` across the entire promotion, and adding idempotent candidate-marker detection on retry.
+2. **Multi-record handover crash stranding** ([ops.rs](../crates/brain-storage/src/ops.rs)): `create_handover` transitioned the task to `HandoffPending` before writing the handover file, and `accept_handover` could not recover if interrupted between writing the task and marking the handover `Accepted`. Fixed by writing the handover before transitioning the task in `create_handover`, and supporting idempotent recovery in `accept_handover`.
+3. **CLI `restore` index path bug** ([main.rs](../crates/brain-cli/src/main.rs)): `Command::Restore` passed `store.state_paths.base_dir` as `state_dir_override` to `BrainStore::open`, nesting `vaults/<key>/vaults/<key>/index.sqlite` instead of indexing in `<state_dir>/vaults/<key>/index.sqlite`. Fixed to pass `cli.state_dir.as_deref()`.
+4. **`brain_remember` / `brain remember` global default** ([mcp.rs](../crates/brain-cli/src/mcp.rs), [main.rs](../crates/brain-cli/src/main.rs)): Defaulted omitted `scope` to `Scope::Global`. Fixed to default to `Scope::Project` bound to the verified workspace project.
 
 ## 7. Remaining Limitations
 

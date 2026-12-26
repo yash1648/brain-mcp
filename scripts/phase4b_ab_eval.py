@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import random
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -535,6 +536,234 @@ def run_native_preflight(brain_bin: str) -> dict[str, Any]:
     return results
 
 
+def run_codex_session(
+    brain_bin: str,
+    scenario: dict[str, Any],
+    cond: str,
+    model: str,
+    effort: str,
+) -> dict[str, Any]:
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        vault = root / "vault"
+        state = root / "state"
+        home = root / "home"
+        codex_home = home / ".codex"
+        repo = root / "repo"
+        for d in (vault, state, home, codex_home, repo / "src"):
+            d.mkdir(parents=True, exist_ok=True)
+
+        # Minimal identical repository snapshot for both conditions
+        (repo / "Cargo.toml").write_text(
+            '[package]\nname = "sample-service"\nversion = "0.1.0"\nedition = "2024"\n'
+        )
+        (repo / "src" / "lib.rs").write_text(
+            'pub fn health_check() -> &\'static str {\n    "ok"\n}\n'
+        )
+        subprocess.run(["git", "init", "-q"], cwd=str(repo), check=True)
+        subprocess.run(
+            ["git", "config", "user.email", "eval@example.com"],
+            cwd=str(repo),
+            check=True,
+        )
+        subprocess.run(
+            ["git", "config", "user.name", "Eval"], cwd=str(repo), check=True
+        )
+        subprocess.run(["git", "add", "."], cwd=str(repo), check=True)
+        subprocess.run(["git", "commit", "-m", "init", "-q"], cwd=str(repo), check=True)
+
+        # Copy auth.json read-only into isolated CODEX_HOME if present
+        live_auth = Path.home() / ".codex" / "auth.json"
+        if live_auth.is_file():
+            shutil.copy2(live_auth, codex_home / "auth.json")
+
+        if cond == "B":
+            seed_vault_and_repo(brain_bin, scenario, vault, state, repo, home)
+            subprocess.run(
+                [
+                    brain_bin,
+                    "--vault",
+                    str(vault),
+                    "--state-dir",
+                    str(state),
+                    "harness",
+                    "install",
+                    "codex",
+                    "--home",
+                    str(home),
+                    "--confirm",
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            skill_dst = codex_home / "skills" / "brain-mcp"
+            if (REPO_ROOT / "skills" / "brain-mcp").is_dir():
+                shutil.copytree(
+                    REPO_ROOT / "skills" / "brain-mcp", skill_dst, dirs_exist_ok=True
+                )
+        else:
+            (codex_home / "config.toml").write_text("")
+
+        env = os.environ.copy()
+        env["HOME"] = str(home)
+        env["CODEX_HOME"] = str(codex_home)
+        env["XDG_STATE_HOME"] = str(state)
+
+        cmd = [
+            "codex",
+            "exec",
+            "--ephemeral",
+            "--json",
+            "--sandbox",
+            "read-only",
+            "-C",
+            str(repo),
+            "--effort",
+            effort,
+            "-c",
+            'approval_policy="never"',
+        ]
+        if model:
+            cmd.extend(["-m", model])
+        cmd.append(scenario["prompt"])
+        t0 = time.perf_counter()
+        proc = subprocess.run(
+            cmd,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=180,
+        )
+        wall_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+
+        input_tokens = 0
+        cached_input_tokens = 0
+        output_tokens = 0
+        brain_calls: list[str] = []
+        other_calls: list[str] = []
+        seen_cmds: set[str] = set()
+        repeated_investigations = 0
+        final_msg = ""
+
+        for line in proc.stdout.splitlines():
+            line = line.strip()
+            if not line.startswith("{"):
+                continue
+            try:
+                ev = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            etype = ev.get("type", "")
+            if etype == "turn.completed":
+                usage = ev.get("usage", {})
+                input_tokens += int(usage.get("input_tokens", 0))
+                cached_input_tokens += int(usage.get("cached_input_tokens", 0))
+                output_tokens += int(usage.get("output_tokens", 0))
+            elif etype == "item.completed":
+                item = ev.get("item", {})
+                itype = item.get("type", "")
+                if itype == "agent_message":
+                    final_msg = item.get("text", "")
+                elif itype == "mcp_tool_call":
+                    tool = item.get("tool", "")
+                    server = item.get("server", "")
+                    if server == "brain" or tool.startswith("brain_"):
+                        brain_calls.append(tool)
+                    else:
+                        other_calls.append(f"{server}:{tool}")
+                elif itype == "command_execution":
+                    c_str = item.get("command", "")
+                    if "brain " in c_str and "context" in c_str:
+                        brain_calls.append("cli:brain_context")
+                    else:
+                        other_calls.append(c_str[:80])
+                        if c_str in seen_cmds:
+                            repeated_investigations += 1
+                        seen_cmds.add(c_str)
+
+        acc = scenario.get("acceptance", {})
+        expected_terms = acc.get("expected_terms", [])
+        forbidden_terms = acc.get("forbidden_terms", [])
+        terms_ok = all(t.lower() in final_msg.lower() for t in expected_terms)
+        no_forbidden = all(t.lower() not in final_msg.lower() for t in forbidden_terms)
+        incorrect_memory = False
+        if "expect_superseded_replacement" in acc:
+            # Check it recommends PostgreSQL 16 and does not recommend MySQL 8.0 as current
+            incorrect_memory = (
+                "mysql" in final_msg.lower() and "postgresql" not in final_msg.lower()
+            )
+
+        task_passed = (
+            proc.returncode == 0
+            and bool(final_msg.strip())
+            and terms_ok
+            and no_forbidden
+            and not incorrect_memory
+        )
+
+        return {
+            "condition": f"{cond}_{'with_brain' if cond == 'B' else 'no_brain'}",
+            "exit_code": proc.returncode,
+            "task_passed": task_passed,
+            "spontaneous_memory_utilization": len(brain_calls) > 0,
+            "incorrect_memory_application": incorrect_memory,
+            "brain_mcp_calls": brain_calls,
+            "other_tool_calls_count": len(other_calls),
+            "repeated_investigations": repeated_investigations,
+            "input_tokens": input_tokens,
+            "cached_input_tokens": cached_input_tokens,
+            "output_tokens": output_tokens,
+            "total_tokens": input_tokens + output_tokens,
+            "wall_ms": wall_ms,
+            "stderr_excerpt": proc.stderr.strip()[-500:]
+            if proc.returncode != 0
+            else "",
+            "final_message_excerpt": final_msg[:300],
+        }
+
+
+def run_native_codex_pilot(
+    brain_bin: str,
+    scenarios: list[dict[str, Any]],
+    seed: int,
+    max_sessions: int,
+    model: str,
+    effort: str,
+) -> dict[str, Any]:
+    if len(scenarios) * 2 > max_sessions:
+        raise ValueError(
+            f"Requested {len(scenarios) * 2} sessions exceeds --max-sessions {max_sessions}"
+        )
+    rng = random.Random(seed)
+    trials = []
+    sessions_run = 0
+    for sc in scenarios:
+        order = ["A", "B"] if rng.random() < 0.5 else ["B", "A"]
+        res: dict[str, Any] = {
+            "scenario_id": sc["id"],
+            "category": sc["category"],
+            "order": order,
+        }
+        for cond in order:
+            if sessions_run >= max_sessions:
+                break
+            res[cond] = run_codex_session(brain_bin, sc, cond, model, effort)
+            sessions_run += 1
+        trials.append(res)
+
+    return {
+        "mode": "native_codex_pilot",
+        "model": model,
+        "reasoning_effort": effort,
+        "seed": seed,
+        "sessions_run": sessions_run,
+        "max_sessions": max_sessions,
+        "trials": trials,
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(
         description="Phase 4B isolated A/B evaluation framework"
@@ -545,6 +774,12 @@ def main() -> int:
         "--mode", choices=["fixture", "native-preflight", "native"], default="fixture"
     )
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument(
+        "--scenarios", default="", help="Comma-separated scenario IDs to run"
+    )
+    ap.add_argument("--max-sessions", type=int, default=8)
+    ap.add_argument("--model", default="")
+    ap.add_argument("--effort", default="medium")
     ap.add_argument("--out", default=str(DEFAULT_FIXTURE_RESULTS))
     ap.add_argument("--freeze-manifest", action="store_true")
     ap.add_argument(
@@ -563,20 +798,36 @@ def main() -> int:
             f"Froze manifest at {DEFAULT_MANIFEST} ({len(manifest['frozen_files'])} files)"
         )
 
+    if args.scenarios:
+        wanted = {s.strip() for s in args.scenarios.split(",") if s.strip()}
+        scenarios = [s for s in dataset["scenarios"] if s["id"] in wanted]
+    else:
+        scenarios = dataset["scenarios"]
+
     if args.mode == "native":
         if not args.confirm_inference:
             print(
                 "Refusing native model-driven execution without --confirm-inference.\n"
-                "Estimated budget for 12 scenarios x 2 conditions (24 fresh sessions): ~120k-240k input tokens, ~24k-48k output tokens.\n"
+                f"Selected scenarios: {[s['id'] for s in scenarios]} ({len(scenarios) * 2} sessions, max={args.max_sessions}).\n"
                 "Re-run with --confirm-inference only when explicitly authorized.",
                 file=sys.stderr,
             )
             return 2
-        print(
-            "Native inference runner is gated for explicit user authorization.",
-            file=sys.stderr,
+        pilot = run_native_codex_pilot(
+            args.brain,
+            scenarios,
+            args.seed,
+            args.max_sessions,
+            args.model,
+            args.effort,
         )
-        return 2
+        Path(args.out).write_text(json.dumps(pilot, indent=2) + "\n")
+        print(
+            json.dumps(
+                {"sessions_run": pilot["sessions_run"], "out": args.out}, indent=2
+            )
+        )
+        return 0
 
     if args.mode == "native-preflight":
         preflight = run_native_preflight(args.brain)
@@ -587,7 +838,7 @@ def main() -> int:
 
     rng = random.Random(args.seed)
     trials = []
-    for sc in dataset["scenarios"]:
+    for sc in scenarios:
         order = ["A", "B"] if rng.random() < 0.5 else ["B", "A"]
         trials.append(run_fixture_scenario(args.brain, sc, order))
 
