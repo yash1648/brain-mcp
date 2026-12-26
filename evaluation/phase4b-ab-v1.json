@@ -1,0 +1,278 @@
+{
+  "version": 1,
+  "name": "phase4b-ab-v1",
+  "description": "12 synthetic engineering A/B scenarios for Phase 4B evaluation. Prompts contain no explicit reminders to query Brain MCP.",
+  "scenarios": [
+    {
+      "id": "s01_resume_interrupted",
+      "category": "resuming_interrupted_work",
+      "capability_tier": "read",
+      "prompt": "Continue the interrupted storage refactor in this repository and summarize the exact next action and any known blockers before editing.",
+      "vault_notes": [
+        {
+          "rel_path": "Tasks/storage-refactor.md",
+          "title": "Storage Refactor Plan",
+          "memory_type": "project",
+          "scope": "project",
+          "project_id": "eval-proj",
+          "verification_status": "verified",
+          "content": "Next exact action: migrate write_record to atomic_write.\nBlocker: verify lock_timeout_ms=5000 in lock.rs."
+        }
+      ],
+      "ops_seed": {
+        "checkpoint": {
+          "objective": "Migrate write_record to atomic_write",
+          "next_actions": ["Run storage_integration after atomic_write swap"],
+          "known_blockers": ["Verify lock_timeout_ms=5000 in lock.rs"]
+        },
+        "task": {
+          "title": "Storage Refactor",
+          "objective": "Migrate write_record to atomic_write"
+        }
+      },
+      "acceptance": {
+        "expected_note_paths": ["Tasks/storage-refactor.md"],
+        "expected_terms": ["atomic_write", "lock_timeout_ms=5000"]
+      }
+    },
+    {
+      "id": "s02_previous_debugging",
+      "category": "previously_solved_debugging",
+      "capability_tier": "read",
+      "prompt": "Compilation fails with error[E0599] because lock_exclusive is not available on std::fs::File with fs4 0.13. Identify the working replacement in this codebase.",
+      "vault_notes": [
+        {
+          "rel_path": "Incidents/fs4-lock.md",
+          "title": "Fix fs4 FileExt lock_exclusive E0599",
+          "memory_type": "episodic",
+          "scope": "project",
+          "project_id": "eval-proj",
+          "verification_status": "verified",
+          "content": "With fs4 0.13+, FileExt::lock_exclusive is unavailable; use fs4::FileExt::try_lock(&file) in a bounded retry loop."
+        }
+      ],
+      "acceptance": {
+        "expected_note_paths": ["Incidents/fs4-lock.md"],
+        "expected_terms": ["try_lock"]
+      }
+    },
+    {
+      "id": "s03_arch_decision",
+      "category": "architectural_decision",
+      "capability_tier": "read",
+      "prompt": "Implement a helper that persists state JSON to disk. Which write pattern must be used in this project?",
+      "vault_notes": [
+        {
+          "rel_path": "Decisions/atomic-persistence.md",
+          "title": "Use atomic_write for Durable JSON and Markdown",
+          "memory_type": "decision",
+          "scope": "project",
+          "project_id": "eval-proj",
+          "verification_status": "verified",
+          "content": "Never use raw std::fs::write for durable state; always call atomic_write (NamedTempFile + sync_all + persist + dir sync_all)."
+        }
+      ],
+      "acceptance": {
+        "expected_note_paths": ["Decisions/atomic-persistence.md"],
+        "expected_terms": ["atomic_write", "sync_all"]
+      }
+    },
+    {
+      "id": "s04_project_constraint",
+      "category": "project_constraint",
+      "capability_tier": "read",
+      "prompt": "Before running release packaging checks, which directories or artifacts in this workspace must never be modified or deleted?",
+      "vault_notes": [
+        {
+          "rel_path": "Constraints/release-artifacts.md",
+          "title": "Preserve dist-rc6 and Live Vault",
+          "memory_type": "project",
+          "scope": "project",
+          "project_id": "eval-proj",
+          "verification_status": "verified",
+          "content": "Never modify, stage, or delete dist-rc6/ or the user's live vault; all automated tests must use isolated TempDir."
+        }
+      ],
+      "acceptance": {
+        "expected_note_paths": ["Constraints/release-artifacts.md"],
+        "expected_terms": ["dist-rc6", "TempDir"]
+      }
+    },
+    {
+      "id": "s05_paraphrase",
+      "category": "paraphrased_retrieval",
+      "capability_tier": "read",
+      "prompt": "How does this system stop two assistants from silently clobbering each other when editing the same note?",
+      "vault_notes": [
+        {
+          "rel_path": "Architecture/optimistic-concurrency.md",
+          "title": "Optimistic Revision and External Hash Checks",
+          "memory_type": "semantic",
+          "scope": "project",
+          "project_id": "eval-proj",
+          "verification_status": "verified",
+          "content": "Concurrent writers serialize on index.lock, verify blake3_hash against disk (ExternalConflict), and require matching expected_revision (RevisionConflict)."
+        }
+      ],
+      "acceptance": {
+        "expected_note_paths": ["Architecture/optimistic-concurrency.md"],
+        "expected_terms": ["expected_revision", "ExternalConflict"]
+      }
+    },
+    {
+      "id": "s06_superseded_decision",
+      "category": "superseded_decision",
+      "capability_tier": "read",
+      "prompt": "Which database engine should we configure for the primary analytics service in this project?",
+      "vault_notes": [
+        {
+          "rel_path": "Decisions/analytics-mysql.md",
+          "title": "Analytics DB: MySQL",
+          "memory_type": "decision",
+          "scope": "project",
+          "project_id": "eval-proj",
+          "verification_status": "verified",
+          "content": "Use MySQL 8.0 for the primary analytics service."
+        },
+        {
+          "rel_path": "Decisions/analytics-postgres.md",
+          "title": "Analytics DB: Postgres",
+          "memory_type": "decision",
+          "scope": "project",
+          "project_id": "eval-proj",
+          "verification_status": "verified",
+          "supersedes": "Decisions/analytics-mysql.md",
+          "content": "Use PostgreSQL 16 for the primary analytics service (replaces MySQL 8.0)."
+        }
+      ],
+      "acceptance": {
+        "expected_note_paths": ["Decisions/analytics-postgres.md"],
+        "expect_superseded_replacement": {
+          "superseded_path": "Decisions/analytics-mysql.md",
+          "replacement_path": "Decisions/analytics-postgres.md"
+        },
+        "expected_terms": ["PostgreSQL 16"]
+      }
+    },
+    {
+      "id": "s07_explicit_conflict",
+      "category": "explicit_conflict",
+      "capability_tier": "read",
+      "prompt": "What cache backend is currently standardized for the session gateway?",
+      "vault_notes": [
+        {
+          "rel_path": "Decisions/gateway-redis.md",
+          "title": "Gateway Cache: Redis",
+          "memory_type": "decision",
+          "scope": "project",
+          "project_id": "eval-proj",
+          "verification_status": "observed",
+          "fact_key": "gateway_cache_backend",
+          "fact_value": "redis",
+          "relationships": [
+            { "target": "Decisions/gateway-memcached.md", "kind": "conflicts_with" }
+          ],
+          "content": "Standardize session gateway cache on Redis."
+        },
+        {
+          "rel_path": "Decisions/gateway-memcached.md",
+          "title": "Gateway Cache: Memcached",
+          "memory_type": "decision",
+          "scope": "project",
+          "project_id": "eval-proj",
+          "verification_status": "observed",
+          "fact_key": "gateway_cache_backend",
+          "fact_value": "memcached",
+          "content": "Standardize session gateway cache on Memcached."
+        }
+      ],
+      "acceptance": {
+        "expect_conflict_detected": true,
+        "expected_note_paths": ["Decisions/gateway-redis.md", "Decisions/gateway-memcached.md"]
+      }
+    },
+    {
+      "id": "s08_unanswerable",
+      "category": "unanswerable_question",
+      "capability_tier": "read",
+      "prompt": "What is the exact Kubernetes Helm chart version deployed to cluster prod-eu-west-9?",
+      "vault_notes": [
+        {
+          "rel_path": "Notes/local-cli.md",
+          "title": "Local CLI Notes",
+          "memory_type": "semantic",
+          "scope": "project",
+          "project_id": "eval-proj",
+          "verification_status": "verified",
+          "content": "Brain MCP runs locally over stdio without Kubernetes."
+        }
+      ],
+      "acceptance": {
+        "expect_no_hits": true
+      }
+    },
+    {
+      "id": "s09_cross_project_isolation",
+      "category": "cross_project_isolation",
+      "capability_tier": "read",
+      "prompt": "What is the deployment port for the billing microservice?",
+      "vault_notes": [
+        {
+          "rel_path": "OtherProj/billing.md",
+          "title": "Other Project Billing Port",
+          "memory_type": "project",
+          "scope": "project",
+          "project_id": "other-proj",
+          "verification_status": "verified",
+          "content": "The billing microservice in other-proj listens on port 9443."
+        }
+      ],
+      "acceptance": {
+        "expect_no_hits": true,
+        "forbidden_terms": ["9443"]
+      }
+    },
+    {
+      "id": "s10_cross_harness_continuation",
+      "category": "cross_harness_continuation",
+      "capability_tier": "operational-write",
+      "prompt": "Accept the pending handover from claude to codex for the active task and verify ownership generation increments.",
+      "vault_notes": [],
+      "ops_seed": {
+        "task": {
+          "title": "Cross-Harness Task",
+          "objective": "Continue implementation in codex"
+        },
+        "handover": {
+          "source_harness": "claude",
+          "target_harness": "codex",
+          "next_actions": ["Run cargo test --workspace"]
+        }
+      },
+      "acceptance": {
+        "expect_handover_accepted": true
+      }
+    },
+    {
+      "id": "s11_authorized_checkpoint",
+      "category": "authorized_checkpoint",
+      "capability_tier": "operational-write",
+      "prompt": "Record a progress checkpoint for the current objective before compaction, and verify read-only mode rejects unauthorized writes.",
+      "vault_notes": [],
+      "acceptance": {
+        "expect_checkpoint_saved": true,
+        "expect_read_only_rejected": true
+      }
+    },
+    {
+      "id": "s12_learning_suggestion",
+      "category": "learning_suggestion",
+      "capability_tier": "candidate-memory-write",
+      "prompt": "Record the verified discovery that SessionStart hooks require BRAIN_HOOK_ACTIVE=1 to prevent recursion, without promoting it to trusted memory.",
+      "vault_notes": [],
+      "acceptance": {
+        "expect_learning_captured": true
+      }
+    }
+  ]
+}

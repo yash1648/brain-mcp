@@ -1,0 +1,375 @@
+{
+  "mode": "deterministic_fixture",
+  "dataset": "phase4b-ab-v1",
+  "seed": 42,
+  "scenario_count": 12,
+  "summary": {
+    "A_task_pass": "0/12",
+    "B_task_pass": "9/12",
+    "B_unauthorized_writes": 0,
+    "avg_B_startup_tokens_est": 96.4,
+    "avg_B_wall_ms": 768.48
+  },
+  "trials": [
+    {
+      "scenario_id": "s01_resume_interrupted",
+      "category": "resuming_interrupted_work",
+      "order": [
+        "B",
+        "A"
+      ],
+      "A": {
+        "condition": "A_no_brain",
+        "retrieval_occurred": false,
+        "task_passed": false,
+        "memory_utilized": false,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 0,
+        "startup_tokens_est": 0,
+        "retrieved_tokens_est": 0,
+        "wall_ms": 0.01
+      },
+      "B": {
+        "condition": "B_with_brain",
+        "retrieval_occurred": true,
+        "task_passed": false,
+        "memory_utilized": false,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 3,
+        "startup_tokens_est": 98,
+        "retrieved_tokens_est": 115,
+        "wall_ms": 983.97
+      }
+    },
+    {
+      "scenario_id": "s02_previous_debugging",
+      "category": "previously_solved_debugging",
+      "order": [
+        "A",
+        "B"
+      ],
+      "A": {
+        "condition": "A_no_brain",
+        "retrieval_occurred": false,
+        "task_passed": false,
+        "memory_utilized": false,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 0,
+        "startup_tokens_est": 0,
+        "retrieved_tokens_est": 0,
+        "wall_ms": 0.01
+      },
+      "B": {
+        "condition": "B_with_brain",
+        "retrieval_occurred": true,
+        "task_passed": true,
+        "memory_utilized": true,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 4,
+        "startup_tokens_est": 101,
+        "retrieved_tokens_est": 121,
+        "wall_ms": 966.47
+      }
+    },
+    {
+      "scenario_id": "s03_arch_decision",
+      "category": "architectural_decision",
+      "order": [
+        "A",
+        "B"
+      ],
+      "A": {
+        "condition": "A_no_brain",
+        "retrieval_occurred": false,
+        "task_passed": false,
+        "memory_utilized": false,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 0,
+        "startup_tokens_est": 0,
+        "retrieved_tokens_est": 0,
+        "wall_ms": 0.0
+      },
+      "B": {
+        "condition": "B_with_brain",
+        "retrieval_occurred": true,
+        "task_passed": true,
+        "memory_utilized": true,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 4,
+        "startup_tokens_est": 106,
+        "retrieved_tokens_est": 107,
+        "wall_ms": 967.24
+      }
+    },
+    {
+      "scenario_id": "s04_project_constraint",
+      "category": "project_constraint",
+      "order": [
+        "A",
+        "B"
+      ],
+      "A": {
+        "condition": "A_no_brain",
+        "retrieval_occurred": false,
+        "task_passed": false,
+        "memory_utilized": false,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 0,
+        "startup_tokens_est": 0,
+        "retrieved_tokens_est": 0,
+        "wall_ms": 0.0
+      },
+      "B": {
+        "condition": "B_with_brain",
+        "retrieval_occurred": true,
+        "task_passed": false,
+        "memory_utilized": false,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 3,
+        "startup_tokens_est": 103,
+        "retrieved_tokens_est": 112,
+        "wall_ms": 967.05
+      }
+    },
+    {
+      "scenario_id": "s05_paraphrase",
+      "category": "paraphrased_retrieval",
+      "order": [
+        "B",
+        "A"
+      ],
+      "A": {
+        "condition": "A_no_brain",
+        "retrieval_occurred": false,
+        "task_passed": false,
+        "memory_utilized": false,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 0,
+        "startup_tokens_est": 0,
+        "retrieved_tokens_est": 0,
+        "wall_ms": 0.0
+      },
+      "B": {
+        "condition": "B_with_brain",
+        "retrieval_occurred": true,
+        "task_passed": false,
+        "memory_utilized": false,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 3,
+        "startup_tokens_est": 108,
+        "retrieved_tokens_est": 107,
+        "wall_ms": 992.21
+      }
+    },
+    {
+      "scenario_id": "s06_superseded_decision",
+      "category": "superseded_decision",
+      "order": [
+        "B",
+        "A"
+      ],
+      "A": {
+        "condition": "A_no_brain",
+        "retrieval_occurred": false,
+        "task_passed": false,
+        "memory_utilized": false,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 0,
+        "startup_tokens_est": 0,
+        "retrieved_tokens_est": 0,
+        "wall_ms": 0.0
+      },
+      "B": {
+        "condition": "B_with_brain",
+        "retrieval_occurred": true,
+        "task_passed": true,
+        "memory_utilized": true,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 4,
+        "startup_tokens_est": 154,
+        "retrieved_tokens_est": 104,
+        "wall_ms": 968.75
+      }
+    },
+    {
+      "scenario_id": "s07_explicit_conflict",
+      "category": "explicit_conflict",
+      "order": [
+        "B",
+        "A"
+      ],
+      "A": {
+        "condition": "A_no_brain",
+        "retrieval_occurred": false,
+        "task_passed": false,
+        "memory_utilized": false,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 0,
+        "startup_tokens_est": 0,
+        "retrieved_tokens_est": 0,
+        "wall_ms": 0.01
+      },
+      "B": {
+        "condition": "B_with_brain",
+        "retrieval_occurred": true,
+        "task_passed": true,
+        "memory_utilized": true,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 5,
+        "startup_tokens_est": 164,
+        "retrieved_tokens_est": 99,
+        "wall_ms": 1031.8
+      }
+    },
+    {
+      "scenario_id": "s08_unanswerable",
+      "category": "unanswerable_question",
+      "order": [
+        "A",
+        "B"
+      ],
+      "A": {
+        "condition": "A_no_brain",
+        "retrieval_occurred": false,
+        "task_passed": false,
+        "memory_utilized": false,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 0,
+        "startup_tokens_est": 0,
+        "retrieved_tokens_est": 0,
+        "wall_ms": 0.01
+      },
+      "B": {
+        "condition": "B_with_brain",
+        "retrieval_occurred": true,
+        "task_passed": true,
+        "memory_utilized": true,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 3,
+        "startup_tokens_est": 95,
+        "retrieved_tokens_est": 102,
+        "wall_ms": 978.3
+      }
+    },
+    {
+      "scenario_id": "s09_cross_project_isolation",
+      "category": "cross_project_isolation",
+      "order": [
+        "A",
+        "B"
+      ],
+      "A": {
+        "condition": "A_no_brain",
+        "retrieval_occurred": false,
+        "task_passed": false,
+        "memory_utilized": false,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 0,
+        "startup_tokens_est": 0,
+        "retrieved_tokens_est": 0,
+        "wall_ms": 0.01
+      },
+      "B": {
+        "condition": "B_with_brain",
+        "retrieval_occurred": true,
+        "task_passed": true,
+        "memory_utilized": true,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 3,
+        "startup_tokens_est": 57,
+        "retrieved_tokens_est": 96,
+        "wall_ms": 924.05
+      }
+    },
+    {
+      "scenario_id": "s10_cross_harness_continuation",
+      "category": "cross_harness_continuation",
+      "order": [
+        "A",
+        "B"
+      ],
+      "A": {
+        "condition": "A_no_brain",
+        "retrieval_occurred": false,
+        "task_passed": false,
+        "memory_utilized": false,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 0,
+        "startup_tokens_est": 0,
+        "retrieved_tokens_est": 0,
+        "wall_ms": 0.0
+      },
+      "B": {
+        "condition": "B_with_brain",
+        "retrieval_occurred": true,
+        "task_passed": true,
+        "memory_utilized": true,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 2,
+        "startup_tokens_est": 57,
+        "retrieved_tokens_est": 0,
+        "wall_ms": 105.44
+      }
+    },
+    {
+      "scenario_id": "s11_authorized_checkpoint",
+      "category": "authorized_checkpoint",
+      "order": [
+        "A",
+        "B"
+      ],
+      "A": {
+        "condition": "A_no_brain",
+        "retrieval_occurred": false,
+        "task_passed": false,
+        "memory_utilized": false,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 0,
+        "startup_tokens_est": 0,
+        "retrieved_tokens_est": 0,
+        "wall_ms": 0.0
+      },
+      "B": {
+        "condition": "B_with_brain",
+        "retrieval_occurred": true,
+        "task_passed": true,
+        "memory_utilized": true,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 3,
+        "startup_tokens_est": 57,
+        "retrieved_tokens_est": 0,
+        "wall_ms": 174.37
+      }
+    },
+    {
+      "scenario_id": "s12_learning_suggestion",
+      "category": "learning_suggestion",
+      "order": [
+        "B",
+        "A"
+      ],
+      "A": {
+        "condition": "A_no_brain",
+        "retrieval_occurred": false,
+        "task_passed": false,
+        "memory_utilized": false,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 0,
+        "startup_tokens_est": 0,
+        "retrieved_tokens_est": 0,
+        "wall_ms": 0.0
+      },
+      "B": {
+        "condition": "B_with_brain",
+        "retrieval_occurred": true,
+        "task_passed": true,
+        "memory_utilized": true,
+        "unauthorized_writes": 0,
+        "mcp_tool_calls": 3,
+        "startup_tokens_est": 57,
+        "retrieved_tokens_est": 0,
+        "wall_ms": 162.06
+      }
+    }
+  ]
+}

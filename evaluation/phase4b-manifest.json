@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "git_head": "39daf545ba5a1703bc8d7fba2e592424905a9d51",
+  "frozen_files": {
+    "evaluation/phase4b-ab-v1.json": {
+      "sha256": "c0fc6f9a324c3bb605594f64581d9562a5e394ff60ea35b50d465e3c851ce50d",
+      "size_bytes": 10633
+    },
+    "evaluation/dev-v1.json": {
+      "sha256": "a4009a32ebffb1de1db8ae6ee2a45664a5cac95a54e4e6d3d2d728fe4d23137d",
+      "size_bytes": 23493
+    },
+    "skills/brain-mcp/SKILL.md": {
+      "sha256": "4bba96f2a17c4ac99dad549d976439e59cb900ef05e98e3a79a1764345ad94ca",
+      "size_bytes": 5307
+    },
+    "scripts/phase4b_ab_eval.py": {
+      "sha256": "2aa088bc57c0ee729c8cbd9d7214085965fb4fc782837a675310a8100182c43c",
+      "size_bytes": 23273
+    }
+  },
+  "scoring_rules": {
+    "no_explicit_memory_prompt": true,
+    "fresh_session_per_trial": true,
+    "randomized_condition_order": true,
+    "telemetry_distinguishes_measured_vs_estimated": true
+  }
+}
