@@ -123,6 +123,15 @@ pub struct SearchHit {
     /// `None` distinguishes "not recorded" from a known verification date.
     #[serde(default)]
     pub last_verified_at: Option<String>,
+    /// Replacement note path if superseded within the permitted project scope.
+    #[serde(default)]
+    pub superseded_by: Option<String>,
+    /// Explicitly conflicting note paths within the permitted project scope.
+    #[serde(default)]
+    pub conflicts_with: Vec<String>,
+    /// Deterministic freshness/trust state (`verified | unverified | due_for_review | superseded | conflicting`).
+    #[serde(default)]
+    pub freshness: Option<String>,
 }
 
 const STOPWORDS: &[&str] = &[
@@ -402,6 +411,9 @@ fn run_fts_query(
                 created_at: r.get(9)?,
                 updated_at: r.get(10)?,
                 last_verified_at: None,
+                superseded_by: None,
+                conflicts_with: Vec::new(),
+                freshness: None,
             },
             doc_text: format!("{title} {plain} {tags} {aliases}"),
         })
@@ -609,7 +621,84 @@ pub fn search_fts(
         hits = search_ripgrep_fallback(vault_root, extra_exclusions, q);
     }
 
+    for hit in &mut hits {
+        enrich_hit_trust(
+            Some(conn),
+            vault_root,
+            hit,
+            q.project_id.as_deref(),
+            q.include_global,
+        );
+    }
+
     Ok(hits)
+}
+
+fn enrich_hit_trust(
+    conn: Option<&Connection>,
+    vault_root: &Path,
+    hit: &mut SearchHit,
+    query_project: Option<&str>,
+    include_global: bool,
+) {
+    if let Some(c) = conn {
+        if let Ok(mut stmt) = c.prepare_cached(
+            "SELECT r.source_path, n.project_id, n.scope
+             FROM relationships r
+             JOIN notes n ON n.path = r.source_path
+             WHERE r.rel_type = 'supersedes' AND (r.target = ?1 OR r.target = ?2)
+               AND n.archived = 0",
+        ) && let Ok(rows) = stmt.query_map(rusqlite::params![&hit.path, &hit.id], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, Option<String>>(1)?,
+                r.get::<_, String>(2)?,
+            ))
+        }) {
+            for row in rows.flatten() {
+                if visible_in_project(row.1.as_deref(), &row.2, query_project, include_global) {
+                    hit.superseded_by = Some(row.0);
+                    break;
+                }
+            }
+        }
+
+        if let Ok(mut stmt) = c.prepare_cached(
+            "SELECT r.source_path, r.target
+             FROM relationships r
+             WHERE r.rel_type = 'conflicts_with'
+               AND (r.source_path = ?1 OR r.target = ?1 OR r.target = ?2)",
+        ) && let Ok(rows) = stmt.query_map(rusqlite::params![&hit.path, &hit.id], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+        }) {
+            for (src, tgt) in rows.flatten() {
+                let other = if src == hit.path { tgt } else { src };
+                if let Ok((o_path, o_proj, o_scope)) = c.query_row(
+                    "SELECT path, project_id, scope FROM notes WHERE (path = ?1 OR id = ?1) AND archived = 0 LIMIT 1",
+                    [&other],
+                    |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, String>(2)?)),
+                ) && visible_in_project(o_proj.as_deref(), &o_scope, query_project, include_global)
+                    && !hit.conflicts_with.contains(&o_path)
+                {
+                    hit.conflicts_with.push(o_path);
+                }
+            }
+        }
+    }
+
+    if let Ok(clean) = brain_core::security::validate_rel_path(&hit.path)
+        && let Ok(full) = brain_core::security::resolve_contained_existing(vault_root, &clean)
+        && let Ok(raw) = std::fs::read_to_string(full)
+        && let Ok(parsed) = brain_core::markdown::parse_note(&hit.path, &raw)
+    {
+        let freshness = crate::trust::evaluate_note_freshness(
+            &parsed.record,
+            hit.superseded_by.is_some(),
+            !hit.conflicts_with.is_empty(),
+            chrono::Utc::now(),
+        );
+        hit.freshness = Some(freshness.as_str().to_string());
+    }
 }
 
 pub fn search_ripgrep_fallback(
@@ -745,6 +834,9 @@ pub fn search_ripgrep_fallback(
             snippet: format!("L{loc_line}: {snippet}"),
             score: 1.0,
             source_backend: "ripgrep_fallback".to_string(),
+            superseded_by: None,
+            conflicts_with: Vec::new(),
+            freshness: None,
         });
         if hits.len() >= limit {
             break;

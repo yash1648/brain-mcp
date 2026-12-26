@@ -1407,7 +1407,7 @@ impl BrainMcpServer {
     }
 
     #[tool(
-        description = "Surface potential duplicate and contradictory learning candidates (read-only)."
+        description = "Surface potential duplicate and contradictory learning candidates, explicit note conflicts, and supersession anomalies (read-only)."
     )]
     async fn brain_memory_conflicts(
         &self,
@@ -1422,34 +1422,39 @@ impl BrainMcpServer {
         let dups = ls
             .detect_duplicates(Some(&pinned.id))
             .map_err(map_storage_err)?;
-        ok_json(&serde_json::json!({ "conflicts": conflicts, "duplicates": dups }))
+        let trust = brain_storage::trust::audit_vault_trust(
+            &self.store,
+            Some(&pinned.id),
+            true,
+            Some(&pinned.root),
+        )
+        .map_err(map_storage_err)?;
+        ok_json(&serde_json::json!({
+            "conflicts": conflicts,
+            "duplicates": dups,
+            "note_conflicts": trust.explicit_conflicts,
+            "anomalies": trust.anomalies,
+            "superseded": trust.superseded
+        }))
     }
 
-    #[tool(description = "List learning candidates pending verification or review (read-only).")]
+    #[tool(
+        description = "Compact prioritized review queue for pending learning candidates, explicit conflicts, superseded decisions, missing evidence, and memories due for review (read-only)."
+    )]
     async fn brain_memory_review(
         &self,
         Parameters(p): Parameters<MemoryReviewParams>,
     ) -> Result<String, McpError> {
         ensure_project_binding(&self.store, p.project_id.as_deref())?;
         let pinned = pinned_project(&self.store)?;
-        let cands = self
-            .store
-            .learning()
-            .list_candidates(Some(&pinned.id))
-            .map_err(map_storage_err)?;
-        let pending: Vec<_> = cands
-            .into_iter()
-            .filter(|c| {
-                !matches!(
-                    c.status,
-                    brain_core::learning::CandidateStatus::Promoted
-                        | brain_core::learning::CandidateStatus::Rejected
-                        | brain_core::learning::CandidateStatus::Archived
-                )
-            })
-            .take(25)
-            .collect();
-        ok_json(&serde_json::json!({ "count": pending.len(), "candidates": pending }))
+        let report = brain_storage::trust::build_compact_review(
+            &self.store,
+            &pinned.id,
+            Some(&pinned.root),
+            25,
+        )
+        .map_err(map_storage_err)?;
+        ok_json(&report)
     }
 
     #[tool(

@@ -12,6 +12,7 @@ pub mod search;
 pub mod semantic;
 pub mod skills;
 pub mod store;
+pub mod trust;
 
 pub use error::StorageError;
 pub use store::{BrainStore, RememberRequest, StoreStatus, UpdateRequest};

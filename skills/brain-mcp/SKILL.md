@@ -30,8 +30,10 @@ Use this skill when working with a user's local Brain MCP knowledge vault or coo
 - **Read-only fallback**: In `--read-only` mode, never claim a checkpoint was saved; provide the explicit `brain checkpoint ...` CLI fallback for the user.
 - **Cross-harness handovers**: Call `brain_handoff` to package state for a target harness (`agy`, `claude`, `codex`, `opencode`, `hermes`, `pi`). The target harness must start its own session (`brain_session_start`) and accept with `brain_handoff_accept` using the handover `acceptance_token`.
 
-## Evidence-Backed Learning
+## Evidence-Backed Learning & Memory Trust
 
+- **Respect trust & supersession**: Check `verification_status`, `freshness` (`verified | unverified | due_for_review | superseded | conflicting`), `superseded_by`, and `conflicts_with` on retrieved hits. Prefer current `verified` decisions; when a note is `[SUPERSEDED by ...]`, follow the replacement unless historical context was requested.
+- **Review & conflicts**: Use `brain_memory_review` to inspect the prioritized review queue (pending candidates, explicit conflicts, supersession anomalies, missing/changed evidence, and notes due for review) and `brain_memory_conflicts` to inspect explicit conflicts and duplicates.
 - After meaningful discoveries (verified solutions, failed approaches, important project decisions, reusable workflows, or project constraints), suggest or submit a project-scoped candidate with `brain_learn` backed by concrete evidence (command output, test result, file diff).
 - Repeated observations are deduplicated by normalized claim hash; do not submit routine conversation or unsupported assumptions.
 - Candidates start unpromoted (`Captured`) and remain untrusted until explicitly verified, approved, and promoted; Brain MCP never auto-promotes unverified candidates to trusted memory.

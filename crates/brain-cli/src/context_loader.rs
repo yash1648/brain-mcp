@@ -157,14 +157,16 @@ pub fn build_context_for_project(
     for hit in hits {
         let status = VerificationStatus::parse(&hit.verification_status)
             .unwrap_or(VerificationStatus::Unverified);
-        let mut priority: u8 = if hit.memory_type == "decision" {
+        let mut priority: u8 = if hit.superseded_by.is_some() {
+            6
+        } else if hit.memory_type == "decision" {
             4
         } else if status == VerificationStatus::Verified {
             5
         } else {
             6
         };
-        if objective_driven {
+        if objective_driven && hit.superseded_by.is_none() {
             let text =
                 format!("{} {} {}", hit.title, hit.snippet, hit.passage).to_ascii_lowercase();
             let overlap = search_terms
@@ -175,12 +177,23 @@ pub fn build_context_for_project(
                 priority = priority.saturating_sub(1);
             }
         }
+        let mut prefix = String::new();
+        if let Some(ref rep) = hit.superseded_by {
+            prefix.push_str(&format!("[SUPERSEDED by {rep}] "));
+        } else if !hit.conflicts_with.is_empty() {
+            prefix.push_str(&format!(
+                "[CONFLICT with {}] ",
+                hit.conflicts_with.join(", ")
+            ));
+        } else if hit.freshness.as_deref() == Some("due_for_review") {
+            prefix.push_str("[DUE FOR REVIEW] ");
+        }
         items.push(ContextItem {
             priority,
             category: hit.memory_type,
             source: hit.path,
             verification_status: status,
-            content: format!("{}: {}", hit.title, hit.snippet),
+            content: format!("{prefix}{}: {}", hit.title, hit.snippet),
         });
     }
 
