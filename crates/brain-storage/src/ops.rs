@@ -12,7 +12,7 @@ use brain_core::project::ProjectIdentity;
 use brain_core::security::CapabilityScope;
 
 use crate::error::StorageError;
-use crate::lock::{FileLock, atomic_write};
+use crate::lock::{FileLock, atomic_write, maybe_fault};
 
 pub struct OpsStore {
     pub ops_dir: PathBuf,
@@ -249,6 +249,7 @@ impl OpsStore {
         t.ownership_generation += 1;
         t.lease_expires_at = Some(now + Duration::seconds(lease_secs.max(30)));
         atomic_write(&self.task_path(task_id), &serde_json::to_vec_pretty(&t)?)?;
+        maybe_fault("after_ops_replace_before_ack");
         Ok(t)
     }
 
@@ -554,8 +555,6 @@ impl OpsStore {
                 "handover source harness does not own the task".into(),
             )));
         }
-        task.transition(TaskStatus::HandoffPending)?;
-        atomic_write(&self.task_path(task_id), &serde_json::to_vec_pretty(&task)?)?;
 
         let (fp, _, _) = working_tree_fingerprint(&project.root);
         let now = Utc::now();
@@ -588,6 +587,9 @@ impl OpsStore {
             acceptance_token_hash: Some(hash_token(&acceptance_token)),
         };
         atomic_write(&self.handover_path(&hid), &serde_json::to_vec_pretty(&pkg)?)?;
+        maybe_fault("create_handover_between_records");
+        task.transition(TaskStatus::HandoffPending)?;
+        atomic_write(&self.task_path(task_id), &serde_json::to_vec_pretty(&task)?)?;
         Ok((pkg, acceptance_token))
     }
 
@@ -648,27 +650,38 @@ impl OpsStore {
         }
 
         let mut task = self.get_task(&pkg.task_id)?;
-        if task.ownership_generation != pkg.expected_ownership_generation {
-            return Err(StorageError::Core(CoreError::RevisionConflict {
-                path: format!("{}:handover_generation", pkg.task_id),
-                expected: pkg.expected_ownership_generation,
-                actual: task.ownership_generation,
-            }));
-        }
+        // Support idempotent recovery if a prior accept_handover crashed after updating task
+        // but before marking the handover package Accepted.
+        let already_transferred_by_this_accept = task.status == TaskStatus::Claimed
+            && task.assigned_harness.as_deref() == Some(accepting_harness)
+            && task.assigned_session.as_deref() == Some(new_session_id)
+            && task.ownership_generation == pkg.expected_ownership_generation + 1;
 
-        task.transition(TaskStatus::Claimed)?;
-        task.assigned_harness = Some(accepting_harness.to_string());
-        task.assigned_session = Some(new_session_id.to_string());
-        task.ownership_generation += 1;
-        task.lease_expires_at = Some(Utc::now() + Duration::seconds(3600));
+        if !already_transferred_by_this_accept {
+            if task.ownership_generation != pkg.expected_ownership_generation {
+                return Err(StorageError::Core(CoreError::RevisionConflict {
+                    path: format!("{}:handover_generation", pkg.task_id),
+                    expected: pkg.expected_ownership_generation,
+                    actual: task.ownership_generation,
+                }));
+            }
+
+            task.transition(TaskStatus::Claimed)?;
+            task.assigned_harness = Some(accepting_harness.to_string());
+            task.assigned_session = Some(new_session_id.to_string());
+            task.ownership_generation += 1;
+            task.lease_expires_at = Some(Utc::now() + Duration::seconds(3600));
+
+            atomic_write(
+                &self.task_path(&task.id),
+                &serde_json::to_vec_pretty(&task)?,
+            )?;
+        }
+        maybe_fault("accept_handover_between_records");
 
         pkg.status = HandoverStatus::Accepted;
         pkg.revision += 1;
 
-        atomic_write(
-            &self.task_path(&task.id),
-            &serde_json::to_vec_pretty(&task)?,
-        )?;
         atomic_write(
             &self.handover_path(handover_id),
             &serde_json::to_vec_pretty(&pkg)?,

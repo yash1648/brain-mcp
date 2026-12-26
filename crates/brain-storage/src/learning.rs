@@ -17,7 +17,7 @@ use brain_core::model::{MemoryType, Provenance, Scope, VerificationStatus};
 use brain_core::security::CapabilityScope;
 
 use crate::error::StorageError;
-use crate::lock::{FileLock, atomic_write};
+use crate::lock::{FileLock, atomic_write, maybe_fault};
 use crate::store::{BrainStore, RememberRequest};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -336,7 +336,8 @@ impl LearningStore {
     }
 
     /// Promotes an `Approved` candidate into a canonical Markdown note in the vault.
-    /// Idempotent: if already `Promoted`, returns the existing record without duplicating.
+    /// Idempotent: if already `Promoted`, returns the existing record without duplicating;
+    /// if interrupted after writing the note but before marking `Promoted`, recovers cleanly.
     pub fn promote_candidate(
         &self,
         store: &BrainStore,
@@ -344,7 +345,7 @@ impl LearningStore {
         rel_path: &str,
     ) -> Result<LearningCandidate, StorageError> {
         self.require_capability(CapabilityScope::TrustedMemoryWrite)?;
-        let lock = FileLock::acquire_exclusive(&self.lock_path)?;
+        let _lock = FileLock::acquire_exclusive(&self.lock_path)?;
         let mut c = self.get_candidate(id)?;
         if c.status == CandidateStatus::Promoted {
             return Ok(c);
@@ -355,7 +356,6 @@ impl LearningStore {
                 c.status
             ))));
         }
-        drop(lock);
 
         let memory_type = match c.category {
             CandidateCategory::ProjectDecision => MemoryType::Decision,
@@ -369,25 +369,33 @@ impl LearningStore {
             _ => MemoryType::Semantic,
         };
 
-        let (_, _) = store.remember(RememberRequest {
-            rel_path: rel_path.to_string(),
-            title: c.title.clone(),
-            content: format!(
-                "{}\n\n## Provenance\n- Candidate: `{}`\n- Source harness: `{}`\n- Category: `{}`\n",
-                c.claim,
-                c.candidate_id,
-                c.source_harness,
-                c.category.as_str()
-            ),
-            memory_type,
-            scope: c.scope,
-            project_id: c.project_id.clone(),
-            tags: vec![c.category.as_str().to_string(), "promoted".to_string()],
-            provenance: Provenance::Agent(c.source_harness.clone()),
-            sources: c.source_refs.clone(),
-        })?;
+        let marker = format!("- Candidate: `{}`", c.candidate_id);
+        let already_written_for_candidate = store
+            .recall(rel_path)
+            .map(|parsed| parsed.record.content.contains(&marker))
+            .unwrap_or(false);
 
-        let _lock2 = FileLock::acquire_exclusive(&self.lock_path)?;
+        if !already_written_for_candidate {
+            let (_, _) = store.remember_unlocked(RememberRequest {
+                rel_path: rel_path.to_string(),
+                title: c.title.clone(),
+                content: format!(
+                    "{}\n\n## Provenance\n- Candidate: `{}`\n- Source harness: `{}`\n- Category: `{}`\n",
+                    c.claim,
+                    c.candidate_id,
+                    c.source_harness,
+                    c.category.as_str()
+                ),
+                memory_type,
+                scope: c.scope,
+                project_id: c.project_id.clone(),
+                tags: vec![c.category.as_str().to_string(), "promoted".to_string()],
+                provenance: Provenance::Agent(c.source_harness.clone()),
+                sources: c.source_refs.clone(),
+            })?;
+        }
+        maybe_fault("promote_between_remember_and_candidate_update");
+
         c.transition(CandidateStatus::Promoted)?;
         c.promoted_path = Some(rel_path.to_string());
         atomic_write(&self.candidate_path(id), &serde_json::to_vec_pretty(&c)?)?;

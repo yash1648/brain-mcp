@@ -106,8 +106,8 @@ enum Command {
         content: String,
         #[arg(long, default_value = "semantic")]
         memory_type: String,
-        #[arg(long, default_value = "global")]
-        scope: String,
+        #[arg(long)]
+        scope: Option<String>,
         #[arg(long)]
         project: Option<String>,
         #[arg(long = "tag")]
@@ -1148,8 +1148,65 @@ fn run(cli: Cli) -> anyhow::Result<()> {
             tags,
             harness,
         } => {
+            store.require_capability(brain_core::security::CapabilityScope::TrustedMemoryWrite)?;
             let mt = MemoryType::parse(&memory_type).unwrap_or(MemoryType::Semantic);
-            let sc = Scope::parse(&scope).unwrap_or(Scope::Global);
+            let sc = match scope.as_deref() {
+                Some(raw) => Scope::parse(raw).ok_or_else(|| {
+                    anyhow::anyhow!("invalid scope; expected 'project' or 'global'")
+                })?,
+                None => Scope::Project,
+            };
+            let project_id = match sc {
+                Scope::Project | Scope::Session => {
+                    if let Some(provided) = project {
+                        if !store
+                            .capability
+                            .allows(brain_core::security::CapabilityScope::Administration)
+                        {
+                            let cwd = std::env::current_dir()?;
+                            let detected = detect_project(&cwd, &BTreeMap::new());
+                            if provided != detected.id {
+                                anyhow::bail!(
+                                    "project '{provided}' does not match workspace project '{}'",
+                                    detected.id
+                                );
+                            }
+                        }
+                        Some(provided)
+                    } else {
+                        let cwd = std::env::current_dir()?;
+                        let detected = detect_project(&cwd, &BTreeMap::new());
+                        let home = std::env::var_os("HOME").map(PathBuf::from);
+                        let ambiguous = detected.root == std::path::Path::new("/")
+                            || home.as_ref().is_some_and(|h| {
+                                let h = std::fs::canonicalize(h).unwrap_or_else(|_| h.clone());
+                                detected.root == h
+                                    || h.starts_with(&detected.root)
+                                    || (detected.git_root.is_none()
+                                        && detected.root.starts_with(&h))
+                            });
+                        if ambiguous {
+                            anyhow::bail!(
+                                "workspace '{}' is ambiguous for project-scoped remember; run inside a project repository or pass --scope global",
+                                detected.root.display()
+                            );
+                        }
+                        Some(detected.id)
+                    }
+                }
+                Scope::Global => {
+                    store.require_capability(
+                        brain_core::security::CapabilityScope::Administration,
+                    )?;
+                    if project.is_some() {
+                        anyhow::bail!("global-scope memory writes must not specify --project");
+                    }
+                    None
+                }
+                Scope::Legacy => {
+                    anyhow::bail!("legacy scope cannot be used for new memory writes");
+                }
+            };
             let prov = harness.map(Provenance::Agent).unwrap_or(Provenance::User);
             let (rel, rec) = store.remember(RememberRequest {
                 rel_path: path,
@@ -1157,7 +1214,7 @@ fn run(cli: Cli) -> anyhow::Result<()> {
                 content,
                 memory_type: mt,
                 scope: sc,
-                project_id: project,
+                project_id,
                 tags,
                 provenance: prov,
                 sources: Vec::new(),
@@ -1363,21 +1420,30 @@ fn run(cli: Cli) -> anyhow::Result<()> {
                 ))
                 .into());
             }
+            let target_store = if !effective_dry {
+                std::fs::create_dir_all(&target_vault)?;
+                Some(BrainStore::open(
+                    &target_vault,
+                    cli.state_dir.as_deref(),
+                    false,
+                    Vec::new(),
+                )?)
+            } else {
+                None
+            };
+            let target_state_base = target_store
+                .as_ref()
+                .map(|s| s.state_paths.base_dir.clone())
+                .unwrap_or_else(|| store.state_paths.base_dir.clone());
             let plan = restore_full_backup(
                 &from,
                 &target_vault,
-                &store.state_paths.base_dir,
+                &target_state_base,
                 effective_dry,
                 confirm,
             )?;
-            if !effective_dry {
-                let target_store = BrainStore::open(
-                    &target_vault,
-                    Some(&store.state_paths.base_dir),
-                    false,
-                    Vec::new(),
-                )?;
-                let _ = target_store.index(true)?;
+            if let Some(ts) = target_store {
+                let _ = ts.index(true)?;
             }
             print_out(cli.json, &plan, || {
                 println!(

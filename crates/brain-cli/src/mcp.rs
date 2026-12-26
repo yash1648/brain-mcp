@@ -160,6 +160,9 @@ pub struct RememberParams {
     pub tags: Option<Vec<String>>,
     pub harness: Option<String>,
     pub sources: Option<Vec<String>>,
+    pub session_id: Option<String>,
+    pub session_token: Option<String>,
+    pub cwd: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -718,35 +721,70 @@ impl BrainMcpServer {
     }
 
     #[tool(
-        description = "Create a new canonical Markdown memory record (write-enabled mode only)."
+        description = "Create a new canonical Markdown memory record (write-enabled mode only; defaults to project scope when workspace is unambiguous)."
     )]
     async fn brain_remember(
         &self,
         Parameters(p): Parameters<RememberParams>,
     ) -> Result<String, McpError> {
+        self.store
+            .require_capability(brain_core::security::CapabilityScope::TrustedMemoryWrite)
+            .map_err(map_storage_err)?;
         let memory_type = p
             .memory_type
             .as_deref()
             .and_then(MemoryType::parse)
             .unwrap_or(MemoryType::Semantic);
-        let scope = p
-            .scope
-            .as_deref()
-            .and_then(Scope::parse)
-            .unwrap_or(Scope::Global);
-        ensure_workspace_ready(&self.store)?;
+        let pinned = ensure_workspace_ready(&self.store)?;
+        ensure_cwd_binding(&self.store, p.cwd.as_deref().map(Path::new))?;
         ensure_project_binding(&self.store, p.project_id.as_deref())?;
-        if scope == Scope::Global
-            && !self
-                .store
-                .capability
-                .allows(brain_core::security::CapabilityScope::Administration)
-        {
-            return Err(McpError::invalid_params(
-                "global-scope memory writes require administration capability",
-                None,
-            ));
+        if let Some(sid) = p.session_id.as_deref() {
+            let token = p.session_token.as_deref().unwrap_or("");
+            let sess = verify_bound_session(&self.store, &pinned.id, sid, token)?;
+            if let Some(h) = p.harness.as_deref()
+                && !h.trim().is_empty()
+                && sess.harness != h
+            {
+                return Err(McpError::invalid_params(
+                    "remember harness does not match bound session harness",
+                    None,
+                ));
+            }
         }
+        let scope = match p.scope.as_deref() {
+            Some(raw) => Scope::parse(raw).ok_or_else(|| {
+                McpError::invalid_params("invalid scope; expected 'project' or 'global'", None)
+            })?,
+            None => Scope::Project,
+        };
+        let project_id = match scope {
+            Scope::Project | Scope::Session => Some(pinned.id.clone()),
+            Scope::Global => {
+                if !self
+                    .store
+                    .capability
+                    .allows(brain_core::security::CapabilityScope::Administration)
+                {
+                    return Err(McpError::invalid_params(
+                        "global-scope memory writes require administration capability",
+                        None,
+                    ));
+                }
+                if p.project_id.is_some() {
+                    return Err(McpError::invalid_params(
+                        "global-scope memory writes must not specify project_id",
+                        None,
+                    ));
+                }
+                None
+            }
+            Scope::Legacy => {
+                return Err(McpError::invalid_params(
+                    "legacy scope cannot be used for new memory writes",
+                    None,
+                ));
+            }
+        };
         let provenance = match p.harness {
             Some(h) if !h.trim().is_empty() => Provenance::Agent(h),
             _ => Provenance::User,
@@ -759,7 +797,7 @@ impl BrainMcpServer {
                 content: p.content,
                 memory_type,
                 scope,
-                project_id: p.project_id,
+                project_id,
                 tags: p.tags.unwrap_or_default(),
                 provenance,
                 sources: p.sources.unwrap_or_default(),

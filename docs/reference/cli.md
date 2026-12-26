@@ -212,7 +212,7 @@ Options:
       --memory-type <MEMORY_TYPE>  [default: semantic]
       --read-only                  Enforce read-only mode (reject all mutating operations)
       --capability <CAPABILITY>    Scoped capability level (read, operational-write, candidate-memory-write, trusted-memory-write)
-      --scope <SCOPE>              [default: global]
+      --scope <SCOPE>              
       --project <PROJECT>          
       --tag <TAGS>                 
       --harness <HARNESS>          

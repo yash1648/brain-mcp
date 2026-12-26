@@ -14,7 +14,7 @@ use brain_core::security::{
 
 use crate::error::StorageError;
 use crate::indexer::{IndexStats, sync_index, upsert_note};
-use crate::lock::{FileLock, atomic_write};
+use crate::lock::{FileLock, atomic_write, maybe_fault};
 use crate::migrations::{CURRENT_SCHEMA_VERSION, configure_connection, current_version, migrate};
 use crate::paths::StatePaths;
 use crate::search::{SearchHit, SearchQuery, search_fts};
@@ -485,11 +485,19 @@ impl BrainStore {
 
     pub fn remember(&self, req: RememberRequest) -> Result<(String, MemoryRecord), StorageError> {
         self.require_capability(brain_core::security::CapabilityScope::TrustedMemoryWrite)?;
+        let _lock = FileLock::acquire_exclusive(&self.state_paths.lock_path)?;
+        self.remember_unlocked(req)
+    }
+
+    pub(crate) fn remember_unlocked(
+        &self,
+        req: RememberRequest,
+    ) -> Result<(String, MemoryRecord), StorageError> {
+        self.require_capability(brain_core::security::CapabilityScope::TrustedMemoryWrite)?;
         let clean_rel = validate_rel_path(&req.rel_path)?;
         let target = resolve_contained_for_write(&self.vault_root, &clean_rel)?;
         let rel_str = clean_rel.to_string_lossy().replace('\\', "/");
 
-        let _lock = FileLock::acquire_exclusive(&self.state_paths.lock_path)?;
         if target.exists() {
             return Err(StorageError::Core(CoreError::InvalidInput(format!(
                 "note already exists at {rel_str}; use update instead"
@@ -504,6 +512,7 @@ impl BrainStore {
 
         let rendered = render_note(&rec)?;
         atomic_write(&target, rendered.as_bytes())?;
+        maybe_fault("after_markdown_replace_before_sqlite_commit");
 
         let hash = blake3::hash(rendered.as_bytes()).to_hex().to_string();
         let parsed = parse_note(&rel_str, &rendered)?;
@@ -578,6 +587,7 @@ impl BrainStore {
 
         let rendered = render_note(&parsed.record)?;
         atomic_write(&target, rendered.as_bytes())?;
+        maybe_fault("after_markdown_replace_before_sqlite_commit");
 
         let new_hash = blake3::hash(rendered.as_bytes()).to_hex().to_string();
         let reparsed = parse_note(&rel_str, &rendered)?;

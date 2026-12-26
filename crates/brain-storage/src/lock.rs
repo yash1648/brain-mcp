@@ -50,6 +50,23 @@ impl Drop for FileLock {
     }
 }
 
+/// Test-only process-termination hook for fault-injection testing in debug builds.
+/// Compiled out of release binaries.
+#[inline]
+pub(crate) fn maybe_fault(stage: &str) {
+    #[cfg(debug_assertions)]
+    {
+        if std::env::var("BRAIN_FAULT_POINT").as_deref() == Ok(stage) {
+            eprintln!("FAULT_HIT:{stage}");
+            std::process::abort();
+        }
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        let _ = stage;
+    }
+}
+
 /// Atomically writes `bytes` to `target_path` by writing to a temp file in the same directory,
 /// syncing to disk, and persisting via rename.
 pub fn atomic_write(target_path: &Path, bytes: &[u8]) -> Result<(), StorageError> {
@@ -60,13 +77,19 @@ pub fn atomic_write(target_path: &Path, bytes: &[u8]) -> Result<(), StorageError
         ))
     })?;
     std::fs::create_dir_all(parent)?;
+    maybe_fault("atomic_write_before_tmp");
     let mut tmp = NamedTempFile::new_in(parent)?;
-    tmp.write_all(bytes)?;
+    let split = bytes.len() / 2;
+    tmp.write_all(&bytes[..split])?;
+    maybe_fault("atomic_write_during_tmp");
+    tmp.write_all(&bytes[split..])?;
     tmp.as_file().sync_all()?;
+    maybe_fault("atomic_write_before_persist");
     tmp.persist(target_path)
         .map_err(|e| StorageError::Io(e.error))?;
     if let Ok(dir) = File::open(parent) {
         let _ = dir.sync_all();
     }
+    maybe_fault("atomic_write_after_persist");
     Ok(())
 }
